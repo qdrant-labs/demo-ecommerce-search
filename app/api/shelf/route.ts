@@ -1,0 +1,83 @@
+import type { Schemas } from "@qdrant/js-client-rest";
+import { buildFormula, type Weights } from "@/lib/formula";
+import { getPersona } from "@/lib/personas";
+import { buildFilter, qdrantPost } from "@/lib/qdrant";
+import {
+  DENSE_MODEL,
+  SPARSE_MODEL,
+  RRF_WEIGHTS,
+  PREFETCH_LIMIT,
+  FUSION_LIMIT,
+} from "@/lib/config";
+import type { Filters, ShelfPoint } from "@/lib/types";
+
+type ShelfBody = {
+  q?: string;
+  personaId: string;
+  weights?: Partial<Weights>;
+  filters?: Filters;
+  limit?: number;
+};
+
+export async function POST(req: Request) {
+  const body = (await req.json()) as ShelfBody;
+
+  const persona = getPersona(body.personaId);
+  if (!persona) {
+    return Response.json({ error: `Unknown persona: ${body.personaId}` }, { status: 400 });
+  }
+
+  const limit = Math.min(body.limit ?? 24, 48);
+  const nowIso = new Date().toISOString();
+
+  let formula;
+  try {
+    // Clamps weights and rejects unknown keys.
+    formula = buildFormula(body.weights ?? {}, nowIso);
+  } catch (e) {
+    return Response.json({ error: (e as Error).message }, { status: 400 });
+  }
+
+  const q = body.q?.trim();
+  const filter = buildFilter(body.filters);
+
+  // Empty query: the landing wall is the taste vector alone (no text branches,
+  // no RRF). With a query: fuse dense text, bm25 text, and taste via weighted RRF.
+  const prefetch: Schemas["Prefetch"] = q
+    ? {
+        prefetch: [
+          { query: { text: q, model: DENSE_MODEL }, using: "dense", limit: PREFETCH_LIMIT },
+          { query: { text: q, model: SPARSE_MODEL }, using: "bm25", limit: PREFETCH_LIMIT },
+          { query: persona.taste, using: "dense", limit: PREFETCH_LIMIT },
+        ],
+        query: { rrf: { weights: RRF_WEIGHTS } },
+        limit: FUSION_LIMIT,
+      }
+    : { query: persona.taste, using: "dense", limit: FUSION_LIMIT };
+
+  const requestJson: Schemas["QueryRequest"] = {
+    prefetch,
+    query: {
+      formula,
+      defaults: { margin_norm: 0, pop_norm: 0, price: 0, average_rating: 0 },
+    },
+    ...(filter ? { filter } : {}),
+    limit,
+    with_payload: true,
+  };
+
+  try {
+    const data = await qdrantPost<{ result: { points: ShelfPoint[] }; time: number }>(
+      "/collections/products/points/query",
+      requestJson,
+    );
+    return Response.json({
+      points: data.result.points.map((p) => ({ id: p.id, score: p.score, payload: p.payload })),
+      serverTimeMs: Number((data.time * 1000).toFixed(1)),
+      requestJson,
+      nowIso,
+    });
+  } catch (e) {
+    return Response.json({ error: (e as Error).message }, { status: 502 });
+  }
+}

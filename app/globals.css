@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter);
+  /* The one accent color: a deep forest green, used sparingly. */
+  --color-accent: #1b4332;
+}
+
+body {
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+/* View Transitions FLIP reorder: a quick cross-fade + move on each shelf. */
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 0.28s;
+}
