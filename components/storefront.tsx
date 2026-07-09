@@ -262,7 +262,15 @@ export function Storefront({ personas }: { personas: PersonaSummary[] }) {
           ) : (
             <div className="grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-3 lg:grid-cols-4">
               {points.map((p) => (
-                <ProductCard key={p.payload.asin} point={p} nowIso={nowIso} weights={debouncedWeights} />
+                <ProductCard
+                  key={p.payload.asin}
+                  point={p}
+                  // Carry persona + q so the product page personalizes its
+                  // shelves and a Back link can restore the search.
+                  href={`/product/${p.payload.asin}?${new URLSearchParams({ persona: personaId, ...(q ? { q } : {}) })}`}
+                  nowIso={nowIso}
+                  weights={debouncedWeights}
+                />
               ))}
             </div>
           )}

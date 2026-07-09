@@ -1,0 +1,114 @@
+import type { Schemas } from "@qdrant/js-client-rest";
+import { asinToPointId } from "@/lib/asin";
+import { getPersona, personaSummaries } from "@/lib/personas";
+import { qdrantPost } from "@/lib/qdrant";
+import type { ProductPayload, ShelfPoint } from "@/lib/types";
+
+const COLLECTION = "/collections/products";
+const SHELF_LIMIT = 10;
+
+type RetrieveResp = {
+  result: Array<{ id: string | number; payload?: ProductPayload; vector?: Record<string, number[]> }>;
+  time: number;
+};
+type QueryResp = { result: { points: ShelfPoint[] }; time: number };
+
+export async function GET(req: Request, { params }: { params: Promise<{ asin: string }> }) {
+  const { asin } = await params;
+  const pointId = asinToPointId(asin);
+
+  const personaId = new URL(req.url).searchParams.get("persona") ?? personaSummaries[0].id;
+  const persona = getPersona(personaId) ?? getPersona(personaSummaries[0].id)!;
+
+  // Track every Qdrant round trip so the latency chip stays honest.
+  const times: number[] = [];
+  async function call<T extends { time: number }>(path: string, body: unknown): Promise<T> {
+    const r = await qdrantPost<T>(path, body);
+    times.push(r.time);
+    return r;
+  }
+
+  try {
+    // Retrieve the product, and ask for its clip vector so we know whether the
+    // "visually similar" shelf can run (clip is only on the 50k subset).
+    const found = await call<RetrieveResp>(`${COLLECTION}/points`, {
+      ids: [pointId],
+      with_payload: true,
+      with_vector: ["clip"],
+    });
+    const record = found.result[0];
+    if (!record) {
+      return Response.json({ error: `Unknown product: ${asin}` }, { status: 404 });
+    }
+    const product = record.payload ?? ({ asin } as ProductPayload);
+    const hasClip = !!record.vector && "clip" in record.vector;
+
+    // Which persona history/return points actually exist right now: the ingest
+    // may not have re-added some yet, and recommend errors on a missing example.
+    const personaIds = [...persona.history_asins, ...persona.return_asins].map(asinToPointId);
+    const existing = await call<RetrieveResp>(`${COLLECTION}/points`, {
+      ids: personaIds,
+      with_payload: false,
+      with_vector: false,
+    });
+    const live = new Set(existing.result.map((p) => String(p.id)));
+    const historyIds = persona.history_asins.map(asinToPointId).filter((id) => live.has(id));
+    const returnIds = persona.return_asins.map(asinToPointId).filter((id) => live.has(id));
+
+    const mapPoints = (r: QueryResp): ShelfPoint[] =>
+      r.result.points.map((p) => ({ id: p.id, score: p.score, payload: p.payload }));
+
+    // "Similar": recommend on the dense vector, self excluded via the filter.
+    const similarReq: Schemas["QueryRequest"] = {
+      query: { recommend: { positive: [pointId] } },
+      using: "dense",
+      filter: { must_not: [{ has_id: [pointId] }] },
+      limit: SHELF_LIMIT,
+      with_payload: true,
+    };
+
+    // "Visually similar": same shape on the clip vector, only when the product
+    // has one (recommend errors on an example that lacks the named vector).
+    const visualReq: Schemas["QueryRequest"] | null = hasClip
+      ? {
+          query: { recommend: { positive: [pointId] } },
+          using: "clip",
+          filter: { must_not: [{ has_id: [pointId] }] },
+          limit: SHELF_LIMIT,
+          with_payload: true,
+        }
+      : null;
+
+    // "Shoppers like you also bought": recommend with best_score over the
+    // persona's purchases (positive) and returns (negative), history excluded.
+    const alsoReq: Schemas["QueryRequest"] | null = historyIds.length
+      ? {
+          query: { recommend: { positive: historyIds, negative: returnIds, strategy: "best_score" } },
+          using: "dense",
+          filter: { must_not: [{ has_id: historyIds }] },
+          limit: SHELF_LIMIT,
+          with_payload: true,
+        }
+      : null;
+
+    const [similar, visual, also] = await Promise.all([
+      call<QueryResp>(`${COLLECTION}/points/query`, similarReq),
+      visualReq ? call<QueryResp>(`${COLLECTION}/points/query`, visualReq) : Promise.resolve(null),
+      alsoReq ? call<QueryResp>(`${COLLECTION}/points/query`, alsoReq) : Promise.resolve(null),
+    ]);
+
+    return Response.json({
+      product,
+      shelves: {
+        similar: mapPoints(similar),
+        visuallySimilar: visual ? mapPoints(visual) : null,
+        alsoBought: also ? mapPoints(also) : [],
+      },
+      serverTimeMs: Number((times.reduce((a, b) => a + b, 0) * 1000).toFixed(1)),
+      requestCount: times.length,
+      personaId: persona.id,
+    });
+  } catch (e) {
+    return Response.json({ error: (e as Error).message }, { status: 502 });
+  }
+}

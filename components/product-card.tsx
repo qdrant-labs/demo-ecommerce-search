@@ -1,25 +1,29 @@
 "use client";
 
+import Link from "next/link";
 import { scoreBreakdown, type Weights } from "@/lib/formula";
 import { thumbUrl } from "@/lib/image";
 import type { ShelfPoint } from "@/lib/types";
 
 export function ProductCard({
   point,
+  href,
   nowIso,
   weights,
 }: {
   point: ShelfPoint;
-  nowIso: string;
-  weights: Weights;
+  href?: string;
+  // Present on the storefront (formula-scored); omitted on the product-page
+  // recommend shelves, where the score breakdown does not apply.
+  nowIso?: string;
+  weights?: Weights;
 }) {
   const p = point.payload;
   const outOfStock = p.stock === 0;
-  const terms = scoreBreakdown(p, weights, nowIso, point.score);
-  const maxAbs = Math.max(...terms.map((t) => Math.abs(t.value)), 1e-6);
+  const showBreakdown = weights !== undefined && nowIso !== undefined;
 
-  return (
-    <div className="group relative" style={{ viewTransitionName: `p-${p.asin}` }}>
+  const inner = (
+    <>
       <div className="relative aspect-[3/4] overflow-hidden bg-neutral-100">
         {p.image_url && (
           // Amazon CDN resizes via the URL, so plain img + lazy loading is enough.
@@ -50,31 +54,52 @@ export function ProductCard({
         )}
       </div>
 
-      {/* Score breakdown: appears on hover after a short delay, hides at once. */}
-      <div className="pointer-events-none absolute left-0 right-0 top-full z-20 mt-1 border border-neutral-200 bg-white p-3 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-hover:delay-300">
-        <p className="mb-2 text-[11px] uppercase tracking-wider text-neutral-500">
-          Score {point.score.toFixed(3)}
-        </p>
-        <ul className="space-y-1.5">
-          {terms.map((t) => (
-            <li key={t.key}>
-              <div className="flex items-baseline justify-between text-[11px]">
-                <span className="text-neutral-700">{t.label}</span>
-                <span className="tabular-nums text-neutral-500">
-                  {t.value >= 0 ? "+" : ""}
-                  {t.value.toFixed(3)}
-                </span>
-              </div>
-              <div className="mt-0.5 h-1 bg-neutral-100">
-                <div
-                  className={t.value >= 0 ? "h-full bg-accent" : "h-full bg-neutral-400"}
-                  style={{ width: `${(Math.abs(t.value) / maxAbs) * 100}%` }}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {showBreakdown && <Breakdown point={point} weights={weights} nowIso={nowIso} />}
+    </>
+  );
+
+  const className = "group relative block";
+  const style = { viewTransitionName: `p-${p.asin}` };
+
+  return href ? (
+    <Link href={href} className={className} style={style}>
+      {inner}
+    </Link>
+  ) : (
+    <div className={className} style={style}>
+      {inner}
+    </div>
+  );
+}
+
+// Score breakdown: appears on hover after a short delay, hides at once.
+function Breakdown({ point, weights, nowIso }: { point: ShelfPoint; weights: Weights; nowIso: string }) {
+  const terms = scoreBreakdown(point.payload, weights, nowIso, point.score);
+  const maxAbs = Math.max(...terms.map((t) => Math.abs(t.value)), 1e-6);
+  return (
+    <div className="pointer-events-none absolute left-0 right-0 top-full z-20 mt-1 border border-neutral-200 bg-white p-3 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-hover:delay-300">
+      <p className="mb-2 text-[11px] uppercase tracking-wider text-neutral-500">
+        Score {point.score.toFixed(3)}
+      </p>
+      <ul className="space-y-1.5">
+        {terms.map((t) => (
+          <li key={t.key}>
+            <div className="flex items-baseline justify-between text-[11px]">
+              <span className="text-neutral-700">{t.label}</span>
+              <span className="tabular-nums text-neutral-500">
+                {t.value >= 0 ? "+" : ""}
+                {t.value.toFixed(3)}
+              </span>
+            </div>
+            <div className="mt-0.5 h-1 bg-neutral-100">
+              <div
+                className={t.value >= 0 ? "h-full bg-accent" : "h-full bg-neutral-400"}
+                style={{ width: `${(Math.abs(t.value) / maxAbs) * 100}%` }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
