@@ -5,6 +5,7 @@ Run: uv run python ingest/schema.py [--recreate]
 """
 
 import argparse
+from pathlib import Path
 
 from dotenv import dotenv_values
 from qdrant_client import QdrantClient
@@ -50,7 +51,10 @@ def main() -> None:
                 f"collection {COLLECTION!r} exists; pass --recreate to drop it"
             )
         client.delete_collection(COLLECTION)
-        print(f"dropped existing {COLLECTION!r}")
+        # A checkpoint from the dropped collection would make the next ingest
+        # silently skip its prefix.
+        Path("data/ingest_checkpoint.json").unlink(missing_ok=True)
+        print(f"dropped existing {COLLECTION!r} and any stale ingest checkpoint")
 
     client.create_collection(
         COLLECTION,

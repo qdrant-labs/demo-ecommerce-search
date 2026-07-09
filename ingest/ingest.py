@@ -111,6 +111,11 @@ def main() -> None:
     if not STATS_FILE.exists():
         raise SystemExit(f"missing {STATS_FILE}; run: uv run python ingest/scan_stats.py")
     stats = json.loads(STATS_FILE.read_text())
+    if stats["global_max_rating_number"] <= 0 or stats["global_median_price"] <= 0:
+        raise SystemExit(
+            "stats look wrong (zero max rating or median price); "
+            "re-run scan_stats.py over the full file"
+        )
 
     if args.fresh:
         CHECKPOINT_FILE.unlink(missing_ok=True)

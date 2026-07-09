@@ -14,9 +14,19 @@ DATA_FILE = Path("data/meta_Clothing_Shoes_and_Jewelry.jsonl")
 OUT_FILE = Path("fixtures/dataset_stats.json")
 
 
+# Real shopper departments only. The raw feed's department node (categories[1])
+# has a long tail of Amazon-internal values ("Westlake", "Toddler Test", ...)
+# that would pollute the facet rail; jewelry and shoes live under Women/Men.
+DEPARTMENTS = {"Women", "Men", "Girls", "Boys", "Baby"}
+
+
 def is_eligible(item: dict) -> bool:
-    """Same rule as ingest: an ID, a real title, and at least one usable image."""
+    """Same rule as ingest: an ID, a real title, a real department, and at
+    least one usable image."""
     if not item.get("parent_asin") or not (item.get("title") or "").strip():
+        return False
+    cats = item.get("categories") or []
+    if len(cats) < 2 or cats[1] not in DEPARTMENTS:
         return False
     return any(img.get("large") or img.get("hi_res") for img in item.get("images", []))
 
