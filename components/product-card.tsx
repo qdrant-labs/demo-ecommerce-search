@@ -1,13 +1,21 @@
 "use client";
 
-import { DEFAULT_WEIGHTS, scoreBreakdown } from "@/lib/formula";
+import { scoreBreakdown, type Weights } from "@/lib/formula";
 import { thumbUrl } from "@/lib/image";
 import type { ShelfPoint } from "@/lib/types";
 
-export function ProductCard({ point, nowIso }: { point: ShelfPoint; nowIso: string }) {
+export function ProductCard({
+  point,
+  nowIso,
+  weights,
+}: {
+  point: ShelfPoint;
+  nowIso: string;
+  weights: Weights;
+}) {
   const p = point.payload;
   const outOfStock = p.stock === 0;
-  const terms = scoreBreakdown(p, DEFAULT_WEIGHTS, nowIso, point.score);
+  const terms = scoreBreakdown(p, weights, nowIso, point.score);
   const maxAbs = Math.max(...terms.map((t) => Math.abs(t.value)), 1e-6);
 
   return (

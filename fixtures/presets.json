@@ -1,0 +1,7 @@
+[
+  { "id": "standard", "name": "Standard Relevance", "weights": { "relevance": 1, "stockGate": -10 } },
+  { "id": "winter-high-margin", "name": "Winter High-Margin Push", "weights": { "relevance": 1, "margin": 0.35, "popularity": 0.2, "freshness": 0.25, "stockGate": -10 } },
+  { "id": "new-arrivals", "name": "New Arrivals First", "weights": { "relevance": 1, "freshness": 0.6, "stockGate": -10 } },
+  { "id": "clearance", "name": "Clearance Mode", "weights": { "relevance": 1, "cheapness": 0.5, "popularity": 0.1, "stockGate": -10 } },
+  { "id": "crowd-pleasers", "name": "Crowd Pleasers", "weights": { "relevance": 1, "popularity": 0.45, "rating": 0.06, "stockGate": -10 } }
+]

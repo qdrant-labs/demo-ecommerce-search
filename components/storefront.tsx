@@ -4,11 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { STORE_NAME } from "@/lib/config";
-import { DEFAULT_WEIGHTS } from "@/lib/formula";
-import type { Filters, ShelfPoint, FacetsResponse } from "@/lib/types";
+import { resolveWeights, type Weights } from "@/lib/formula";
+import type { Filters, ShelfPoint, FacetsResponse, Preset } from "@/lib/types";
 import type { PersonaSummary } from "@/lib/personas";
 import { FacetRail } from "@/components/facet-rail";
 import { ProductCard } from "@/components/product-card";
+import { MerchandiserDesk } from "@/components/merchandiser-desk";
+import presetsJson from "@/fixtures/presets.json";
+
+const PRESETS = presetsJson as Preset[];
 
 // Map Filters keys to their short URL param names.
 const PARAM = {
@@ -55,11 +59,32 @@ export function Storefront({ personas }: { personas: PersonaSummary[] }) {
   const [nowIso, setNowIso] = useState<string>("");
   const [facets, setFacets] = useState<FacetsResponse | null>(null);
   const [text, setText] = useState(q);
-  // The param key whose response is currently on screen. A shelf is loading
-  // while this trails the live key, which drives the chip's opacity pulse
-  // without a setState at the top of the fetch effect.
+
+  // Merchandiser desk state: weights and the active preset live here and flow
+  // into the shelf fetch. The active preset id round-trips through the URL;
+  // slider-customized weights beyond a preset are not URL-persisted (a reload
+  // restores the preset, not the tweaks).
+  const [deskOpen, setDeskOpen] = useState(false);
+  const initialPreset = PRESETS.find((p) => p.id === (sp.get("preset") ?? "standard")) ?? PRESETS[0];
+  const [weights, setWeights] = useState<Weights>(() => resolveWeights(initialPreset.weights));
+  const [activePreset, setActivePreset] = useState<string | null>(initialPreset.id);
+  // Debounce weight changes into the shelf fetch (~150ms) so slider drags don't
+  // fire a request per tick.
+  const [debouncedWeights, setDebouncedWeights] = useState(weights);
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedWeights(weights), 150);
+    return () => clearTimeout(t);
+  }, [weights]);
+  const weightsKey = JSON.stringify(debouncedWeights);
+  // The query object from the last shelf response, shown as live code in the desk.
+  const [formulaQuery, setFormulaQuery] = useState<unknown>(null);
+
+  // The param key whose response is currently on screen, including the sent
+  // weights. A shelf is loading while this trails the live key, which drives
+  // the chip's opacity pulse without a setState at the top of the fetch effect.
+  const fetchKey = `${key}::${weightsKey}`;
   const [appliedKey, setAppliedKey] = useState<string | null>(null);
-  const loading = appliedKey !== key;
+  const loading = appliedKey !== fetchKey;
 
   const shelfAbort = useRef<AbortController | null>(null);
   const facetAbort = useRef<AbortController | null>(null);
@@ -88,6 +113,24 @@ export function Storefront({ personas }: { personas: PersonaSummary[] }) {
     [updateParams],
   );
 
+  // Apply a preset's weights wholesale and persist the preset id in the URL.
+  const selectPreset = useCallback(
+    (id: string) => {
+      const preset = PRESETS.find((p) => p.id === id);
+      if (!preset) return;
+      setWeights(resolveWeights(preset.weights));
+      setActivePreset(id);
+      updateParams({ preset: id });
+    },
+    [updateParams],
+  );
+
+  // A manual weight edit deselects the preset (shows "Custom").
+  const changeWeight = useCallback((key: keyof Weights, value: number) => {
+    setWeights((w) => resolveWeights({ ...w, [key]: value }));
+    setActivePreset(null);
+  }, []);
+
   // Debounce the search text into the URL (250 ms). The shelf fetch reacts to
   // the URL, so this drives search-as-you-type without an extra fetch path.
   useEffect(() => {
@@ -105,17 +148,18 @@ export function Storefront({ personas }: { personas: PersonaSummary[] }) {
     fetch("/api/shelf", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ q, personaId, filters, weights: DEFAULT_WEIGHTS }),
+      body: JSON.stringify({ q, personaId, filters, weights: debouncedWeights }),
       signal: ac.signal,
     })
       .then((r) => r.json())
-      .then((data: { points: ShelfPoint[]; serverTimeMs: number; nowIso: string }) => {
+      .then((data: { points: ShelfPoint[]; serverTimeMs: number; nowIso: string; requestJson?: { query: unknown } }) => {
         if (ac.signal.aborted) return;
+        setFormulaQuery(data.requestJson?.query ?? null);
         const apply = () => {
           setPoints(data.points ?? []);
           setServerTimeMs(data.serverTimeMs ?? null);
           setNowIso(data.nowIso ?? "");
-          setAppliedKey(key);
+          setAppliedKey(fetchKey);
         };
         // FLIP reorder via the native View Transitions API when supported.
         if (typeof document !== "undefined" && document.startViewTransition) {
@@ -125,10 +169,10 @@ export function Storefront({ personas }: { personas: PersonaSummary[] }) {
         }
       })
       .catch((e) => {
-        if (e.name !== "AbortError") setAppliedKey(key);
+        if (e.name !== "AbortError") setAppliedKey(fetchKey);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [fetchKey]);
 
   // Facet counts: react to filter changes only, not to every keystroke.
   useEffect(() => {
@@ -166,8 +210,25 @@ export function Storefront({ personas }: { personas: PersonaSummary[] }) {
               </option>
             ))}
           </select>
+          <button
+            onClick={() => setDeskOpen(true)}
+            className="rounded-sm border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 hover:border-neutral-400"
+          >
+            Merchandiser
+          </button>
         </div>
       </header>
+
+      <MerchandiserDesk
+        open={deskOpen}
+        onClose={() => setDeskOpen(false)}
+        presets={PRESETS}
+        weights={weights}
+        activePreset={activePreset}
+        onSelectPreset={selectPreset}
+        onWeightChange={changeWeight}
+        formulaQuery={formulaQuery}
+      />
 
       <div className="py-6">
         <input
@@ -201,7 +262,7 @@ export function Storefront({ personas }: { personas: PersonaSummary[] }) {
           ) : (
             <div className="grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-3 lg:grid-cols-4">
               {points.map((p) => (
-                <ProductCard key={p.payload.asin} point={p} nowIso={nowIso} />
+                <ProductCard key={p.payload.asin} point={p} nowIso={nowIso} weights={debouncedWeights} />
               ))}
             </div>
           )}

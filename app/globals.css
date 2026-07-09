@@ -4,6 +4,8 @@
   --font-sans: var(--font-inter);
   /* The one accent color: a deep forest green, used sparingly. */
   --color-accent: #1b4332;
+  /* Lighter shade of the same green, readable on the dark merchandiser desk. */
+  --color-accent-bright: #52b788;
 }
 
 body {
@@ -14,4 +16,22 @@ body {
 ::view-transition-old(*),
 ::view-transition-new(*) {
   animation-duration: 0.28s;
+}
+
+/* Dark-surface form controls in the merchandiser desk. */
+.range-dark {
+  accent-color: var(--color-accent-bright);
+}
+
+/* Formula code diff: changed lines flash an accent tint that fades out. */
+@keyframes formula-flash {
+  from {
+    background-color: color-mix(in srgb, var(--color-accent-bright) 40%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.formula-flash {
+  animation: formula-flash 800ms ease-out;
 }
