@@ -44,6 +44,11 @@ export function Storefront({ personas }: { personas: PersonaSummary[] }) {
 
   const q = sp.get("q") ?? "";
   const personaId = sp.get("persona") ?? personas[0].id;
+  const autoplay = sp.get("autoplay") === "1";
+  // desk=1 opens the merchandiser desk. Deriving it from the URL keeps manual
+  // open/close working, makes a desk-open view shareable, and lets auto-play
+  // open the desk with a plain param.
+  const deskOpen = sp.get("desk") === "1";
   const filters = readFilters(sp);
   const filterKey = [
     filters.department,
@@ -64,7 +69,6 @@ export function Storefront({ personas }: { personas: PersonaSummary[] }) {
   // into the shelf fetch. The active preset id round-trips through the URL;
   // slider-customized weights beyond a preset are not URL-persisted (a reload
   // restores the preset, not the tweaks).
-  const [deskOpen, setDeskOpen] = useState(false);
   const initialPreset = PRESETS.find((p) => p.id === (sp.get("preset") ?? "standard")) ?? PRESETS[0];
   const [weights, setWeights] = useState<Weights>(() => resolveWeights(initialPreset.weights));
   const [activePreset, setActivePreset] = useState<string | null>(initialPreset.id);
@@ -131,13 +135,33 @@ export function Storefront({ personas }: { personas: PersonaSummary[] }) {
     setActivePreset(null);
   }, []);
 
+  // Apply the preset when the `preset` param changes from outside selectPreset
+  // (auto-play, a shared link, or Back/Forward). A ref tracks the last applied
+  // value so a manual slider tweak, which leaves the param untouched, is not
+  // clobbered back to the preset's weights.
+  const lastPresetParam = useRef(initialPreset.id);
+  useEffect(() => {
+    const id = sp.get("preset") ?? "standard";
+    if (id === lastPresetParam.current) return;
+    lastPresetParam.current = id;
+    const preset = PRESETS.find((p) => p.id === id);
+    if (preset) {
+      // Syncing React state from the URL (an external source) on param change.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setWeights(resolveWeights(preset.weights));
+      setActivePreset(preset.id);
+    }
+  }, [sp]);
+
   // Debounce the search text into the URL (250 ms). The shelf fetch reacts to
   // the URL, so this drives search-as-you-type without an extra fetch path.
+  // During auto-play the engine owns q (the input mirrors it, see `value`
+  // below), so this stays out of the way.
   useEffect(() => {
-    if (text === q) return;
+    if (autoplay || text === q) return;
     const t = setTimeout(() => updateParams({ q: text || null }), 250);
     return () => clearTimeout(t);
-  }, [text, q, updateParams]);
+  }, [text, q, autoplay, updateParams]);
 
   // Shelf fetch: reacts to any param change. AbortController drops stale
   // responses; the previous grid stays on screen while the next one loads.
@@ -211,17 +235,28 @@ export function Storefront({ personas }: { personas: PersonaSummary[] }) {
             ))}
           </select>
           <button
-            onClick={() => setDeskOpen(true)}
+            onClick={() => updateParams({ desk: "1" })}
             className="rounded-sm border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 hover:border-neutral-400"
           >
             Merchandiser
+          </button>
+          <button
+            onClick={() => updateParams({ autoplay: autoplay ? null : "1" })}
+            aria-pressed={autoplay}
+            className={`rounded-sm border px-3 py-1.5 text-sm ${
+              autoplay
+                ? "border-accent bg-accent text-white"
+                : "border-neutral-300 text-neutral-700 hover:border-neutral-400"
+            }`}
+          >
+            Auto-Play
           </button>
         </div>
       </header>
 
       <MerchandiserDesk
         open={deskOpen}
-        onClose={() => setDeskOpen(false)}
+        onClose={() => updateParams({ desk: null })}
         presets={PRESETS}
         weights={weights}
         activePreset={activePreset}
@@ -233,7 +268,9 @@ export function Storefront({ personas }: { personas: PersonaSummary[] }) {
       <div className="py-6">
         <input
           type="search"
-          value={text}
+          // During auto-play the engine types into q; mirror it so the typing
+          // is visible. Otherwise the box is the source of truth.
+          value={autoplay ? q : text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Search 2 million products"
           className="w-full border-b border-neutral-300 pb-3 text-xl placeholder:text-neutral-400 focus:border-accent focus:outline-none"

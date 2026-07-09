@@ -1,0 +1,13 @@
+// The on-screen store wordmark. Single config constant per the publish rules.
+export const STORE_NAME = "MERIDIAN";
+
+// Weighted RRF for the three hybrid branches: dense text, bm25 text, taste.
+export const RRF_WEIGHTS = [1.0, 1.0, 0.6];
+
+// Candidates each prefetch branch contributes before fusion.
+export const PREFETCH_LIMIT = 200;
+// Fused candidate set the formula rescoring runs over.
+export const FUSION_LIMIT = 100;
+
+export const DENSE_MODEL = "sentence-transformers/all-minilm-l6-v2";
+export const SPARSE_MODEL = "qdrant/bm25";
