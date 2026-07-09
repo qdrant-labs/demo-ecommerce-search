@@ -58,6 +58,13 @@ def main() -> None:
 
     client.create_collection(
         COLLECTION,
+        # 2 shards per node on the 2-node cluster, per the distributed
+        # deployment docs, so the cluster can grow to 4 nodes without
+        # resharding. Replication stays 1 during bulk ingest; Qdrant Cloud
+        # backfills replicas automatically if replication_factor is raised
+        # on the live collection afterward.
+        shard_number=4,
+        replication_factor=1,
         vectors_config={
             # Originals on disk; int8 scalar quantization kept in RAM for fast scoring.
             "dense": VectorParams(
