@@ -1,0 +1,87 @@
+"""Create the "products" collection with the vectors, quantization, and payload
+indexes the shelf query needs.
+
+Run: uv run python ingest/schema.py [--recreate]
+"""
+
+import argparse
+
+from dotenv import dotenv_values
+from qdrant_client import QdrantClient
+from qdrant_client.models import (
+    Distance,
+    Modifier,
+    PayloadSchemaType,
+    ScalarQuantization,
+    ScalarQuantizationConfig,
+    ScalarType,
+    SparseIndexParams,
+    SparseVectorParams,
+    VectorParams,
+)
+
+COLLECTION = "products"
+
+# Payload field -> index type. Filters and formula terms read these.
+PAYLOAD_INDEXES = {
+    "category": PayloadSchemaType.KEYWORD,
+    "department": PayloadSchemaType.KEYWORD,
+    "brand": PayloadSchemaType.KEYWORD,
+    "price": PayloadSchemaType.FLOAT,
+    "average_rating": PayloadSchemaType.FLOAT,
+    "margin_norm": PayloadSchemaType.FLOAT,
+    "stock": PayloadSchemaType.INTEGER,
+    "listed_at": PayloadSchemaType.DATETIME,
+    "pop_norm": PayloadSchemaType.FLOAT,
+}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--recreate", action="store_true", help="drop collection first")
+    args = parser.parse_args()
+
+    env = dotenv_values()
+    client = QdrantClient(url=env["QDRANT_URL"], api_key=env["QDRANT_API_KEY"])
+
+    if client.collection_exists(COLLECTION):
+        if not args.recreate:
+            raise SystemExit(
+                f"collection {COLLECTION!r} exists; pass --recreate to drop it"
+            )
+        client.delete_collection(COLLECTION)
+        print(f"dropped existing {COLLECTION!r}")
+
+    client.create_collection(
+        COLLECTION,
+        vectors_config={
+            # Originals on disk; int8 scalar quantization kept in RAM for fast scoring.
+            "dense": VectorParams(
+                size=384,
+                distance=Distance.COSINE,
+                on_disk=True,
+                quantization_config=ScalarQuantization(
+                    scalar=ScalarQuantizationConfig(
+                        type=ScalarType.INT8, quantile=0.99, always_ram=True
+                    )
+                ),
+            ),
+            # Populated later for the 50k CLIP subset only.
+            "clip": VectorParams(size=512, distance=Distance.COSINE, on_disk=True),
+        },
+        sparse_vectors_config={
+            "bm25": SparseVectorParams(
+                modifier=Modifier.IDF, index=SparseIndexParams(on_disk=True)
+            )
+        },
+        on_disk_payload=True,
+    )
+    print(f"created {COLLECTION!r}")
+
+    for field, schema in PAYLOAD_INDEXES.items():
+        client.create_payload_index(COLLECTION, field_name=field, field_schema=schema)
+    print(f"created {len(PAYLOAD_INDEXES)} payload indexes")
+
+
+if __name__ == "__main__":
+    main()

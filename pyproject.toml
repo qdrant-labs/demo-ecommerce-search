@@ -1,0 +1,10 @@
+[project]
+name = "demo-ecommerce-search"
+version = "0.1.0"
+description = "Ingest and eval scripts for the Qdrant e-commerce search demo"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "qdrant-client==1.18.0",
+    "fastembed==0.8.0",
+    "python-dotenv==1.1.0",
+]
