@@ -36,7 +36,13 @@ function readFilters(sp: URLSearchParams): Filters {
   };
 }
 
-export function Storefront({ personas }: { personas: PersonaSummary[] }) {
+export function Storefront({
+  personas,
+  catalogCount,
+}: {
+  personas: PersonaSummary[];
+  catalogCount: number;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
@@ -272,7 +278,11 @@ export function Storefront({ personas }: { personas: PersonaSummary[] }) {
           // is visible. Otherwise the box is the source of truth.
           value={autoplay ? q : text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Search 2 million products"
+          placeholder={
+            catalogCount > 0
+              ? `Search ${catalogCount.toLocaleString("en-US")} products`
+              : "Search products"
+          }
           className="w-full border-b border-neutral-300 pb-3 text-xl placeholder:text-neutral-400 focus:border-accent focus:outline-none"
         />
       </div>
