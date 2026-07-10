@@ -6,6 +6,10 @@ import type { ProductPayload, ShelfPoint } from "@/lib/types";
 
 const COLLECTION = "/collections/products";
 const SHELF_LIMIT = 10;
+// The catalog lists color/size variants as separate items with identical
+// titles and near-identical images, so recommend shelves over-fetch and
+// dedupe by title (variant grouping), keeping the best-scored variant.
+const SHELF_FETCH_LIMIT = 30;
 
 type RetrieveResp = {
   result: Array<{ id: string | number; payload?: ProductPayload; vector?: Record<string, number[]> }>;
@@ -55,15 +59,32 @@ export async function GET(req: Request, { params }: { params: Promise<{ asin: st
     const historyIds = persona.history_asins.map(asinToPointId).filter((id) => live.has(id));
     const returnIds = persona.return_asins.map(asinToPointId).filter((id) => live.has(id));
 
-    const mapPoints = (r: QueryResp): ShelfPoint[] =>
-      r.result.points.map((p) => ({ id: p.id, score: p.score, payload: p.payload }));
+    const mapPoints = (r: QueryResp): ShelfPoint[] => {
+      const seenTitles = new Set<string>([product.title ?? ""]);
+      const out: ShelfPoint[] = [];
+      const skipped: ShelfPoint[] = [];
+      for (const p of r.result.points) {
+        const title = p.payload?.title ?? "";
+        const point = { id: p.id, score: p.score, payload: p.payload };
+        if (seenTitles.has(title)) {
+          skipped.push(point);
+          continue;
+        }
+        seenTitles.add(title);
+        out.push(point);
+        if (out.length === SHELF_LIMIT) break;
+      }
+      // Variant-heavy products can fill the whole fetch window with their own
+      // siblings; a shelf of variants beats an empty shelf.
+      return out.concat(skipped.slice(0, SHELF_LIMIT - out.length));
+    };
 
     // "Similar": recommend on the dense vector, self excluded via the filter.
     const similarReq: Schemas["QueryRequest"] = {
       query: { recommend: { positive: [pointId] } },
       using: "dense",
       filter: { must_not: [{ has_id: [pointId] }] },
-      limit: SHELF_LIMIT,
+      limit: SHELF_FETCH_LIMIT,
       with_payload: true,
     };
 
@@ -74,7 +95,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ asin: st
           query: { recommend: { positive: [pointId] } },
           using: "clip",
           filter: { must_not: [{ has_id: [pointId] }] },
-          limit: SHELF_LIMIT,
+          limit: SHELF_FETCH_LIMIT,
           with_payload: true,
         }
       : null;
@@ -86,7 +107,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ asin: st
           query: { recommend: { positive: historyIds, negative: returnIds, strategy: "best_score" } },
           using: "dense",
           filter: { must_not: [{ has_id: historyIds }] },
-          limit: SHELF_LIMIT,
+          limit: SHELF_FETCH_LIMIT,
           with_payload: true,
         }
       : null;
