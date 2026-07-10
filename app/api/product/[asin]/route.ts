@@ -17,6 +17,8 @@ type RetrieveResp = {
 };
 type QueryResp = { result: { points: ShelfPoint[] }; time: number };
 
+const liveExampleIds = new Map<string, { history: string[]; returns: string[] }>();
+
 export async function GET(req: Request, { params }: { params: Promise<{ asin: string }> }) {
   const { asin } = await params;
   const pointId = asinToPointId(asin);
@@ -47,17 +49,29 @@ export async function GET(req: Request, { params }: { params: Promise<{ asin: st
     const product = record.payload ?? ({ asin } as ProductPayload);
     const hasClip = !!record.vector && "clip" in record.vector;
 
-    // Which persona history/return points actually exist right now: the ingest
-    // may not have re-added some yet, and recommend errors on a missing example.
-    const personaIds = [...persona.history_asins, ...persona.return_asins].map(asinToPointId);
-    const existing = await call<RetrieveResp>(`${COLLECTION}/points`, {
-      ids: personaIds,
-      with_payload: false,
-      with_vector: false,
-    });
-    const live = new Set(existing.result.map((p) => String(p.id)));
-    const historyIds = persona.history_asins.map(asinToPointId).filter((id) => live.has(id));
-    const returnIds = persona.return_asins.map(asinToPointId).filter((id) => live.has(id));
+    // Which persona history/return points actually exist: recommend errors on
+    // a missing example (possible mid-ingest). Cached per persona per server
+    // instance so steady state pays no extra round trip.
+    let ids = liveExampleIds.get(persona.id);
+    if (!ids) {
+      const personaIds = [...persona.history_asins, ...persona.return_asins].map(asinToPointId);
+      const existing = await call<RetrieveResp>(`${COLLECTION}/points`, {
+        ids: personaIds,
+        with_payload: false,
+        with_vector: false,
+      });
+      const live = new Set(existing.result.map((p) => String(p.id)));
+      ids = {
+        history: persona.history_asins.map(asinToPointId).filter((id) => live.has(id)),
+        returns: persona.return_asins.map(asinToPointId).filter((id) => live.has(id)),
+      };
+      // Only cache a fully-live persona; during ingest keep rechecking.
+      if (ids.history.length === persona.history_asins.length) {
+        liveExampleIds.set(persona.id, ids);
+      }
+    }
+    const historyIds = ids.history;
+    const returnIds = ids.returns;
 
     const mapPoints = (r: QueryResp): ShelfPoint[] => {
       const seenTitles = new Set<string>([product.title ?? ""]);

@@ -164,7 +164,14 @@ export function Storefront({
   // During auto-play the engine owns q (the input mirrors it, see `value`
   // below), so this stays out of the way.
   useEffect(() => {
-    if (autoplay || text === q) return;
+    if (autoplay) {
+      // The engine owns q; keep local text mirrored so exiting auto-play
+      // doesn't debounce a stale value back into the URL.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (text !== q) setText(q);
+      return;
+    }
+    if (text === q) return;
     const t = setTimeout(() => updateParams({ q: text || null }), 250);
     return () => clearTimeout(t);
   }, [text, q, autoplay, updateParams]);

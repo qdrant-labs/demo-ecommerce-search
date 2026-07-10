@@ -79,6 +79,9 @@ export function AutoPlay({
   });
 
   const [caption, setCaption] = useState<string | null>(null);
+  // Flipped synchronously by the ESC handler: a pending timer must not run a
+  // step (and re-add autoplay=1) in the gap before React unmounts the loop.
+  const stoppedRef = useRef(false);
 
   // Merge params into the current URL, always keeping autoplay=1.
   const patchUrl = (patch: Record<string, string | null>, path: string) => {
@@ -97,12 +100,13 @@ export function AutoPlay({
     if (!active) return;
     const script = buildScript(firstHistoryByPersona);
     let cancelled = false;
+    stoppedRef.current = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let i = 0;
 
     const schedule = (ms: number, fn: () => void) => {
       timer = setTimeout(() => {
-        if (!cancelled) fn();
+        if (!cancelled && !stoppedRef.current) fn();
       }, ms);
     };
 
@@ -156,6 +160,7 @@ export function AutoPlay({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopImmediatePropagation();
+      stoppedRef.current = true; // kill pending timers before the URL settles
       const next = new URLSearchParams(spRef.current.toString());
       next.delete("autoplay");
       next.delete("desk");
