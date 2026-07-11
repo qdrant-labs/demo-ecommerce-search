@@ -68,7 +68,7 @@ export function ProductCard({
   );
 
   const className =
-    "group relative block border border-neutral-200 shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-[border-color,box-shadow] hover:border-neutral-400 hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]";
+    "group relative block border border-neutral-200 shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-[border-color,box-shadow] hover:z-30 hover:border-neutral-400 hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]";
   const style = { viewTransitionName: `p-${p.asin}` };
 
   return href ? (

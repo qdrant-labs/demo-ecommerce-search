@@ -70,7 +70,7 @@ Ingest (Python, runs on a laptop, never on Vercel):
 
 [Amazon Reviews 2023](https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023) item metadata, Clothing, Shoes & Jewelry category: 5,781,746 items after filtering to the Women, Men, Girls, Boys, and Baby departments, each with a title and product image. Product images hotlink from the Amazon CDN, which resizes on the URL, so the demo needs no image pipeline.
 
-Margin, stock, and listing dates do not exist in any public dataset, so ingest synthesizes them deterministically (seeded by item ID): re-running ingest reproduces identical values. Prices missing from the source (a large share) are filled with the category median and marked `price_estimated`.
+Margin, stock, and listing dates do not exist in any public dataset, so ingest synthesizes them deterministically (seeded by item ID): re-running ingest reproduces identical values. Prices missing from the source (a large share) are filled with the category median and marked `price_estimated`. About 2% of Men/Women items carry a department that contradicts their own title in the source data; `ingest/fix_departments.py` corrects those from the title when it names exactly one gender.
 
 Vectors per item: 384-d MiniLM dense (int8 scalar quantization in RAM, float32 originals on disk) and a BM25 sparse vector with server-side IDF. A 50,000-item flagship subset also carries 512-d CLIP image vectors for the "visually similar" shelf; full-catalog CLIP is a scale-up path, not a demo requirement.
 
