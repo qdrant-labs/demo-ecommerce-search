@@ -2,6 +2,8 @@
 # fixtures/, public/, and the config files. Everything below is local-only or
 # Python ingest/eval tooling the serving build never touches. (Git-integration
 # builds already skip these via .gitignore; this covers `vercel` CLI uploads.)
+.env
+.env.*
 data/
 .venv/
 .next/
