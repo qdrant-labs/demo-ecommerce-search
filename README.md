@@ -1,27 +1,46 @@
-# Qdrant Shopping: Best-in-Class E-Commerce Search on One Engine
+# Qdrant Shopping: E-Commerce Search in One Query
 
-**Live demo: [demo-ecommerce-search.vercel.app](https://demo-ecommerce-search.vercel.app)**
+**Live demo:** [demo-ecommerce-search.vercel.app](https://demo-ecommerce-search.vercel.app)
 
-E-commerce search usually means a stack: a text search engine, a reranker to fuse business signals, and a separate recommender, each a new source of drift between what relevance says and what the business wants on the shelf. This demo collapses that stack into one request to Qdrant, a vector search engine. It is a fashion storefront over 5,781,746 real Amazon products where hybrid retrieval (dense + BM25), the shopper's taste vector, faceted filters, and a live merchandising formula all run server-side in a single [Query API](https://qdrant.tech/documentation/concepts/hybrid-queries/) call. Product pages pull "similar" and "visually similar" shelves from the same engine through the [Recommend API](https://qdrant.tech/documentation/concepts/explore/).
+Qdrant Shopping is a fashion search demo built on 5.8M real Amazon products. It shows how Qdrant can handle hybrid search, personalization, faceted filtering, merchandising signals, similar-item recommendations, and visual similarity from one search engine.
+
+A single [Query API](https://qdrant.tech/documentation/concepts/hybrid-queries/) request combines:
+
+- Dense semantic search
+- BM25 keyword search
+- Shopper taste vectors
+- Faceted filters
+- Merchandising rules for margin, popularity, freshness, and stock
+
+Product pages use the same engine for "similar" and "visually similar" shelves through Qdrant's [Recommend API](https://qdrant.tech/documentation/concepts/explore/).
 
 ![Qdrant Shopping: search, filter, and re-rank 5.8M products in one request](public/ecommerce-demo.gif)
 
 ## Performance
 
-Each number below is the time Qdrant spends on one request, measured on a two-node Qdrant Cloud cluster over the full 5.78M-product catalog.
+Measured on a two-node Qdrant Cloud cluster over the full 5.78M-product catalog.
 
-| What the shopper does | Qdrant work | Typical time |
-|---|---|---|
-| Search a shelf (query, filters, and personalization together) | 1 Query API request | 32 ms |
-| Load facet counts (brand, price, category) | 1 Facet request | 75 ms |
-| Open a product's "similar" shelf | 1 Recommend request | 5 ms |
-| Open a product | 1 point lookup | under 1 ms |
+| Shopper Action | Qdrant Request | Typical Time |
+|---|---:|---:|
+| Search with filters and personalization | 1 Query API request | 32 ms |
+| Load facet counts | 1 Facet request | 75 ms |
+| Load similar products | 1 Recommend request | 5 ms |
+| Open a product | 1 point lookup | <1 ms |
 
-Across 30 hand-picked test queries, every expected product lands in the top 10. The catalog runs in 1.9 GB of RAM on the serving node with int8 quantization, so it fits a small cluster. Query text embeds inside the cluster through [Cloud Inference](https://qdrant.tech/documentation/inference/cloud-inference/), so the serving path holds no embedding code.
+Across 30 test queries, every expected product appears in the top 10. The serving node uses 1.9 GB of RAM with int8 quantization. Query text embeds inside Qdrant Cloud through [Cloud Inference](https://qdrant.tech/documentation/inference/cloud-inference/), so the serving path does not run embedding code.
 
-## How It's Built
+## How It Works
 
-Every shelf is one Query API request: three prefetch branches fused by weighted reciprocal rank fusion, then rescored by a formula.
+Each search shelf runs as one Query API request:
+
+1. Retrieve candidates from dense vectors, BM25, and the shopper taste vector.
+2. Fuse those branches with weighted reciprocal rank fusion.
+3. Re-score the result set with a merchandising formula.
+4. Apply filters during index traversal, not after retrieval.
+
+The formula lets merchandisers tune ranking without changing the retrieval pipeline. Presets and sliders change weights only. The server clamps those weights to `[-10, 10]` and inserts them into a fixed query template.
+
+With no search text, the taste vector becomes the only retrieval branch, so the landing shelf is personalized before the shopper types.
 
 ```jsonc
 {
@@ -51,13 +70,31 @@ Every shelf is one Query API request: three prefetch branches fused by weighted 
 }
 ```
 
-The numbers in the formula are the merchandiser's weights. Presets and sliders change weights only; the server clamps them to [-10, 10] and substitutes them into this fixed template, so every shelf stays one request. The top-level `filter` applies inside each prefetch branch during index traversal, so a filtered query for a rare brand returns a full ranked page even when that brand appears nowhere in the unfiltered top 100. With no search text, the persona's taste vector is the only branch, so the landing wall is personalized before the shopper types.
+The top-level `filter` applies inside each prefetch branch during index traversal. That means a filtered query for a rare brand can still return a full ranked page, even when that brand does not appear in the unfiltered top 100.
 
-The catalog is [Amazon Reviews 2023](https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023) item metadata (Clothing, Shoes & Jewelry), filtered to items with a title and image in the Women, Men, Girls, Boys, and Baby departments. Images hotlink from the Amazon CDN, which resizes on the URL, so the demo needs no image pipeline. Margin, stock, and listing dates exist in no public dataset, so ingest synthesizes them deterministically (seeded by item ID) and fills missing prices from the category median. Each item stores a 384-d MiniLM dense vector (int8 scalar quantization in RAM, float32 originals on disk) and a BM25 sparse vector with server-side IDF; a 50,000-item flagship subset also carries 512-d CLIP image vectors for the "visually similar" shelf.
+## Dataset
+
+The catalog uses [Amazon Reviews 2023](https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023) item metadata for Clothing, Shoes & Jewelry, filtered to products with a title and image in the Women, Men, Girls, Boys, and Baby departments. Images hotlink from the Amazon CDN and resize through the URL, so the demo does not need an image pipeline.
+
+Each item stores:
+
+- A 384-dimensional MiniLM dense vector
+- A BM25 sparse vector with server-side inverse document frequency
+- Payload fields for filtering and merchandising
+- Int8 scalar quantization in RAM, with float32 vectors on disk
+
+A 50,000-item flagship subset also stores 512-dimensional CLIP image vectors for the visually similar shelf.
+
+Margin, stock, and listing dates are synthesized deterministically from item IDs because they are not present in the public dataset. Missing prices are filled from category medians.
 
 ## Run It
 
-Prerequisites: a Qdrant Cloud cluster with Cloud Inference enabled, Node 20+, Python 3.11+ with [uv](https://docs.astral.sh/uv/).
+Prerequisites:
+
+- Qdrant Cloud cluster with Cloud Inference enabled
+- Node 20+
+- Python 3.11+
+- [uv](https://docs.astral.sh/uv/)
 
 ```bash
 # .env at the repo root
@@ -77,7 +114,9 @@ uv run python ingest/clip_subset.py        # 50k flagship items: download, embed
 npm install && npm run dev                 # storefront on localhost:3000
 ```
 
-Ingest embeds locally with FastEmbed at 197 items/s on a laptop (about 8 hours for the full catalog). `--limit 100000` gives a working smoke corpus in 10 minutes. Check the build with the evals, then deploy:
+Ingest embeds locally with FastEmbed at 197 items/s on a laptop, or about eight hours for the full catalog. Use `--limit 100000` for a working smoke corpus in 10 minutes.
+
+Check the build with the evals, then deploy:
 
 ```bash
 uv run python evals/api_contract.py        # behavioral tests against a throwaway collection
