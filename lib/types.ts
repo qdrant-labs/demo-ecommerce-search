@@ -40,6 +40,10 @@ export type ShelfPoint = {
   id: string | number;
   score: number;
   payload: ProductPayload;
+  // Cosine similarity between the persona's profile vector and this item's
+  // dense vector, computed server-side. Drives the "For {name}" badge. The
+  // vector itself never reaches the client.
+  styleMatch?: number;
 };
 
 export type ShelfResponse = {

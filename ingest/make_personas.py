@@ -20,49 +20,49 @@ from qdrant_client.models import (
 COLLECTION = "products"
 DENSE_MODEL = "sentence-transformers/all-minilm-l6-v2"  # Cloud Inference name
 OUT_FILE = Path("fixtures/personas.json")
-HISTORY_SIZE = 12
+HISTORY_SIZE = 40
 RETURNS_SIZE = 3
 
 PERSONAS = [
     {
         "id": "maya",
         "name": "Maya",
-        "blurb": "Trail runner, weekends outdoors",
+        "blurb": "Trail running, hiking, and anything for the outdoors",
         "buys": "women's trail running shoes hiking outdoor gear",
         "returns": "high heels evening clutch",
     },
     {
         "id": "james",
         "name": "James",
-        "blurb": "Office classics, tailored fits",
+        "blurb": "Office classics, tailored fits, and good leather",
         "buys": "men's oxford dress shirt chinos leather belt",
         "returns": "graphic hoodie neon sneakers",
     },
     {
         "id": "sofia",
         "name": "Sofia",
-        "blurb": "Boho prints and layered jewelry",
+        "blurb": "Boho prints, flowing dresses, and layered jewelry",
         "buys": "women's boho maxi dress layered necklace sandals",
         "returns": "running cleats compression tights",
     },
     {
         "id": "derek",
         "name": "Derek",
-        "blurb": "Streetwear and limited sneakers",
+        "blurb": "Streetwear, hoodies, and limited sneakers",
         "buys": "men's streetwear hoodie retro sneakers snapback",
         "returns": "wingtip dress shoes cufflinks",
     },
     {
         "id": "priya",
         "name": "Priya",
-        "blurb": "Studio-to-street athleisure",
+        "blurb": "Yoga, athleisure, and studio-to-street looks",
         "buys": "women's yoga leggings sports bra athleisure",
         "returns": "stiletto pumps sequin dress",
     },
     {
         "id": "walt",
         "name": "Walt",
-        "blurb": "Workwear, flannel, winter boots",
+        "blurb": "Workwear, flannel, and winter boots",
         "buys": "men's winter work boots flannel shirt insulated jacket",
         "returns": "linen shorts boat shoes",
     },
@@ -72,7 +72,10 @@ PERSONAS = [
 def main() -> None:
     env = dotenv_values()
     client = QdrantClient(
-        url=env["QDRANT_URL"], api_key=env["QDRANT_API_KEY"], cloud_inference=True
+        url=env["QDRANT_URL"],
+        api_key=env["QDRANT_API_KEY"],
+        cloud_inference=True,
+        timeout=600,  # cluster is slow under the payload backfill
     )
 
     # Only well-reviewed items (indexed fields): histories should look like

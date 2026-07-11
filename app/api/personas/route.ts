@@ -49,7 +49,7 @@ export async function GET() {
           if (!pl || seen.has(pl.title)) continue;
           seen.add(pl.title);
           out.push({ asin, title: pl.title, image_url: pl.image_url ?? "" });
-          if (out.length === 3) break;
+          if (out.length === 4) break;
         }
         return out;
       })(),

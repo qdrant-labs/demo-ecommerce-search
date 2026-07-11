@@ -163,7 +163,7 @@ export function MerchandiserDesk({
               until the next weights/preset change. */}
           {impact && (
             <section>
-              <h3 className={`${HEADING} mb-3`}>Shelf Impact</h3>
+              <h3 className={`${HEADING} mb-3`}>Ranking Impact</h3>
               <div className="space-y-1.5">
                 <div className="flex items-baseline justify-between text-[13px]">
                   <span className="text-neutral-400">cards moved</span>
@@ -241,8 +241,8 @@ export function MerchandiserDesk({
             <h3 className={`${HEADING} mb-3`}>Formula</h3>
             <FormulaCode query={formulaQuery} />
             <p className="mt-3 text-[11px] leading-relaxed text-neutral-500">
-              Weights are clamped server-side and substituted into one fixed formula. The shelf
-              reorders in a single Qdrant request.
+              Weights are clamped server-side and substituted into one fixed formula. The results
+              reorder in a single Qdrant request.
             </p>
           </section>
         </div>

@@ -43,11 +43,7 @@ function readFilters(sp: URLSearchParams): Filters {
   };
 }
 
-function initials(name: string): string {
-  return name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-}
-
-// Days between a listed_at ISO string and now, for the Shelf Impact readout.
+// Days between a listed_at ISO string and now, for the Ranking Impact readout.
 function daysListed(listedAt: string | undefined, nowIso: string): number {
   if (!listedAt) return 0;
   return (Date.parse(nowIso) - Date.parse(listedAt)) / 86_400_000;
@@ -342,9 +338,13 @@ export function Storefront({
             onClick={() => setPersonaOpen(true)}
             className="flex items-center gap-2 rounded-sm border border-neutral-300 py-1.5 pl-1.5 pr-3 text-sm text-neutral-700 transition-colors hover:border-neutral-400"
           >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-[10px] font-medium text-white">
-              {initials(activePersona.name)}
-            </span>
+            {/* Local static CC0 avatar; plain img is enough. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={`/avatars/${activePersona.id}.svg`}
+              alt={activePersona.name}
+              className="h-6 w-6 rounded-full bg-neutral-100"
+            />
             Shopping as {activePersona.name}
           </button>
           <button
@@ -506,6 +506,7 @@ export function Storefront({
                   href={`/product/${p.payload.asin}?${new URLSearchParams({ persona: personaId, ...(q ? { q } : {}) })}`}
                   nowIso={nowIso}
                   weights={debouncedWeights}
+                  personaFirstName={activePersona.name.split(" ")[0]}
                 />
               ))}
             </div>

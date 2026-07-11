@@ -46,8 +46,8 @@ export function EntryOverlay({
         <div className="mx-auto mt-10 max-w-[640px] text-center">
           <h1 className="text-3xl font-semibold leading-tight">Choose Who You Shop As</h1>
           <p className="mt-3 text-sm leading-relaxed text-neutral-600">
-            Every shelf is ranked by a taste vector built from the shopper&apos;s purchase history.
-            Pick a profile and the store rearranges around it.
+            Each profile has its own preferences and past purchases. They shape what you see:
+            search results are reordered around what that shopper loves.
           </p>
         </div>
 

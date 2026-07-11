@@ -19,6 +19,21 @@ type ShelfBody = {
   limit?: number;
 };
 
+// Cosine similarity, normalizing both sides defensively (stored vectors may not
+// be unit-length). Returns 0 if either vector is degenerate.
+function cosine(a: number[], b: number[]): number {
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  const denom = Math.sqrt(na) * Math.sqrt(nb);
+  return denom ? dot / denom : 0;
+}
+
 export async function POST(req: Request) {
   const body = (await req.json()) as ShelfBody;
 
@@ -68,10 +83,14 @@ export async function POST(req: Request) {
     // larger limit costs nothing extra.
     limit: limit * 2,
     with_payload: true,
+    // Dense vector comes back only so we can score the persona style-match
+    // server-side; it is stripped before the response (see below).
+    with_vector: ["dense"],
   };
 
   try {
-    const data = await qdrantPost<{ result: { points: ShelfPoint[] }; time: number }>(
+    type RawPoint = ShelfPoint & { vector?: { dense?: number[] } | number[] };
+    const data = await qdrantPost<{ result: { points: RawPoint[] }; time: number }>(
       "/collections/products/points/query",
       requestJson,
     );
@@ -81,7 +100,11 @@ export async function POST(req: Request) {
       const title = p.payload?.title ?? "";
       if (seenTitles.has(title)) continue;
       seenTitles.add(title);
-      points.push({ id: p.id, score: p.score, payload: p.payload });
+      const dense = Array.isArray(p.vector) ? p.vector : p.vector?.dense;
+      const styleMatch =
+        dense && dense.length ? Number(cosine(persona.taste, dense).toFixed(3)) : undefined;
+      // Push payload + styleMatch only; the 384-float vector never ships.
+      points.push({ id: p.id, score: p.score, payload: p.payload, styleMatch });
       if (points.length === limit) break;
     }
     return Response.json({

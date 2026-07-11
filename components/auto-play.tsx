@@ -29,7 +29,7 @@ function buildScript(firstHistoryByPersona: Record<string, string>): Step[] {
   return [
     {
       url: "/?autoplay=1&persona=maya",
-      caption: "Every shelf is one Qdrant request. This wall is already personalized for Maya.",
+      caption: "Every shelf is one Qdrant request. These results are already personalized for Maya.",
       dwellMs: 4000,
     },
     {
@@ -49,7 +49,7 @@ function buildScript(firstHistoryByPersona: Record<string, string>): Step[] {
     },
     {
       patch: { desk: null, persona: "james" },
-      caption: "Same query, different shopper. The taste vector is a third retrieval branch.",
+      caption: "Same query, different shopper. A vector built from their purchase history joins the query as a third retrieval signal.",
       dwellMs: 5000,
     },
     {

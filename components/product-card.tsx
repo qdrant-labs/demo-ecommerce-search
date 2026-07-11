@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { STYLE_MATCH_THRESHOLD } from "@/lib/config";
 import { scoreBreakdown, type Weights } from "@/lib/formula";
 import { thumbUrl } from "@/lib/image";
 import { productCache } from "@/lib/product-cache";
@@ -11,6 +12,7 @@ export function ProductCard({
   href,
   nowIso,
   weights,
+  personaFirstName,
 }: {
   point: ShelfPoint;
   href?: string;
@@ -18,10 +20,16 @@ export function ProductCard({
   // recommend shelves, where the score breakdown does not apply.
   nowIso?: string;
   weights?: Weights;
+  // First name of the active shopper, for the "For {name}" style-match badge.
+  personaFirstName?: string;
 }) {
   const p = point.payload;
   const outOfStock = p.stock === 0;
   const showBreakdown = weights !== undefined && nowIso !== undefined;
+  const showBadge =
+    personaFirstName !== undefined &&
+    point.styleMatch !== undefined &&
+    point.styleMatch >= STYLE_MATCH_THRESHOLD;
 
   const inner = (
     <>
@@ -38,6 +46,11 @@ export function ProductCard({
             loading="lazy"
             className={`h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.02] ${outOfStock ? "opacity-40" : ""}`}
           />
+        )}
+        {showBadge && (
+          <span className="absolute left-2 top-2 bg-white/90 px-2 py-0.5 text-[11px] font-medium text-accent">
+            For {personaFirstName}
+          </span>
         )}
         {outOfStock && (
           <span className="absolute bottom-2 left-2 bg-white/90 px-2 py-0.5 text-[11px] uppercase tracking-wider text-neutral-700">
@@ -113,6 +126,12 @@ function Breakdown({ point, weights, nowIso }: { point: ShelfPoint; weights: Wei
           </li>
         ))}
       </ul>
+      {point.styleMatch !== undefined && (
+        <div className="mt-2 flex items-baseline justify-between border-t border-neutral-100 pt-2 text-[11px]">
+          <span className="text-neutral-700">Style Match</span>
+          <span className="tabular-nums text-neutral-500">{point.styleMatch.toFixed(2)}</span>
+        </div>
+      )}
     </div>
   );
 }

@@ -4,6 +4,10 @@
 import "server-only";
 import personas from "@/fixtures/personas.json";
 
+// Avatars in public/avatars/<id>.svg are DiceBear "notionists", licensed CC0 1.0
+// (public domain, no attribution required). Generated once via the DiceBear HTTP
+// API and checked in as static files; no runtime calls.
+
 export type Persona = {
   id: string;
   name: string;
