@@ -24,16 +24,25 @@ export function buildFilter(
 }
 
 // Single POST to the Qdrant REST API. Throws the Qdrant error text on non-2xx
-// so the route can surface it as a 502. No caching, no retries.
+// so the route can surface it as a 502. One retry on network-level failure
+// only (transient DNS blips have broken a demo click); Qdrant errors never
+// retry.
 export async function qdrantPost<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${process.env.QDRANT_URL}${path}`, {
-    method: "POST",
-    headers: {
-      "api-key": process.env.QDRANT_API_KEY ?? "",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
+  const send = () =>
+    fetch(`${process.env.QDRANT_URL}${path}`, {
+      method: "POST",
+      headers: {
+        "api-key": process.env.QDRANT_API_KEY ?? "",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  let res: Response;
+  try {
+    res = await send();
+  } catch {
+    res = await send();
+  }
   if (!res.ok) throw new Error(await res.text());
   return res.json() as Promise<T>;
 }

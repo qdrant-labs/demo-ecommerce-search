@@ -62,7 +62,11 @@ export async function POST(req: Request) {
       defaults: { margin_norm: 0, pop_norm: 0, price: 0, average_rating: 0 },
     },
     ...(filter ? { filter } : {}),
-    limit,
+    // The catalog lists color/size variants as separate items with identical
+    // titles; ask for 2x and dedupe by title below so the wall shows distinct
+    // products. Rescoring runs over the fused candidate set either way, so the
+    // larger limit costs nothing extra.
+    limit: limit * 2,
     with_payload: true,
   };
 
@@ -71,8 +75,17 @@ export async function POST(req: Request) {
       "/collections/products/points/query",
       requestJson,
     );
+    const seenTitles = new Set<string>();
+    const points: ShelfPoint[] = [];
+    for (const p of data.result.points) {
+      const title = p.payload?.title ?? "";
+      if (seenTitles.has(title)) continue;
+      seenTitles.add(title);
+      points.push({ id: p.id, score: p.score, payload: p.payload });
+      if (points.length === limit) break;
+    }
     return Response.json({
-      points: data.result.points.map((p) => ({ id: p.id, score: p.score, payload: p.payload })),
+      points,
       serverTimeMs: Number((data.time * 1000).toFixed(1)),
       requestJson,
       nowIso,
