@@ -37,8 +37,9 @@ function Section({
 
 // Local price inputs, committed on blur so typing doesn't refetch per digit.
 // Remounted via `key` in the parent when the committed price changes, so the
-// initial values come from props without a syncing effect.
-function PriceFilter({
+// initial values come from props without a syncing effect. Exported for the
+// storefront's above-grid filter toolbar.
+export function PriceFilter({
   min,
   max,
   onCommit,
@@ -120,6 +121,9 @@ function FacetList({
   );
 }
 
+// Navigation rail: Department pills, then Categories (the category_group list
+// with a sub-category drill-down), then Brand. Price / rating / stock filters
+// live in the above-grid toolbar, not here.
 export function FacetRail({
   facets,
   filters,
@@ -131,6 +135,7 @@ export function FacetRail({
 }) {
   const departments = facets?.department ?? [];
   const groups = facets?.category_group ?? [];
+  const categories = facets?.category ?? [];
 
   return (
     <aside className="space-y-1">
@@ -159,77 +164,78 @@ export function FacetRail({
         </div>
       )}
 
-      {/* Category Group: hidden until the payload backfill populates it. */}
-      {groups.length > 0 && (
-        <Section label="Category Group" active={filters.group} defaultOpen>
-          <FacetList hits={groups} active={filters.group} onPick={(v) => setFilter({ group: v })} />
-        </Section>
-      )}
+      {/* Categories: the category_group list. Selecting a group unfolds its
+          sub-categories (the group-scoped `category` facet) indented beneath
+          its row; selecting a group clears any stale sub-category. */}
+      <div className="border-t border-neutral-200 py-3">
+        <h3 className={`${LABEL} mb-2`}>Categories</h3>
+        {groups.length > 0 ? (
+          <ul className="space-y-0.5">
+            {groups.map((g) => {
+              const selected = filters.group === g.value;
+              return (
+                <li key={g.value}>
+                  <button
+                    onClick={() =>
+                      setFilter({ group: selected ? null : g.value, category: null })
+                    }
+                    className={`flex w-full items-baseline justify-between gap-2 border-l-2 px-2 py-1 text-left text-[13px] transition-colors ${
+                      selected
+                        ? "border-accent bg-accent/[0.06] font-medium text-accent"
+                        : "border-transparent text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900"
+                    }`}
+                  >
+                    <span className="truncate">{g.value}</span>
+                    <span className="tabular-nums text-neutral-400">{g.count}</span>
+                  </button>
+                  {selected && categories.length > 0 && (
+                    <ul className="mt-0.5 space-y-0.5 border-l border-neutral-200 pl-3">
+                      {categories.map((c) => {
+                        const subSelected = filters.category === c.value;
+                        return (
+                          <li key={c.value}>
+                            <button
+                              onClick={() =>
+                                setFilter({ category: subSelected ? null : c.value })
+                              }
+                              className={`flex w-full items-baseline justify-between gap-2 border-l-2 px-2 py-1 text-left text-[12px] transition-colors ${
+                                subSelected
+                                  ? "border-accent bg-accent/[0.06] font-medium text-accent"
+                                  : "border-transparent text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+                              }`}
+                            >
+                              <span className="flex min-w-0 items-baseline gap-1.5">
+                                {subSelected && <span aria-hidden className="text-[11px]">✓</span>}
+                                <span className="truncate">{c.value}</span>
+                              </span>
+                              <span className="tabular-nums text-neutral-400">{c.count}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          // ponytail: mid-backfill the category_group payload can be empty; fall
+          // back to a flat category list so the rail isn't blank.
+          <FacetList
+            hits={categories}
+            active={filters.category}
+            onPick={(v) => setFilter({ category: v })}
+          />
+        )}
+      </div>
 
-      <Section label="Category" active={filters.category} defaultOpen>
-        <FacetList
-          hits={facets?.category}
-          active={filters.category}
-          onPick={(v) => setFilter({ category: v })}
-        />
-      </Section>
-
-      <Section label="Brand" active={filters.brand} defaultOpen>
+      <Section label="Brand" active={filters.brand}>
         <FacetList
           hits={facets?.brand}
           active={filters.brand}
           onPick={(v) => setFilter({ brand: v })}
         />
-      </Section>
-
-      <Section
-        label="Price"
-        active={
-          filters.priceMin !== undefined || filters.priceMax !== undefined
-            ? `${filters.priceMin ?? 0}–${filters.priceMax ?? "∞"}`
-            : undefined
-        }
-        defaultOpen
-      >
-        <PriceFilter
-          key={`${filters.priceMin ?? ""}-${filters.priceMax ?? ""}`}
-          min={filters.priceMin}
-          max={filters.priceMax}
-          onCommit={(min, max) => setFilter({ priceMin: min || null, priceMax: max || null })}
-        />
-      </Section>
-
-      <Section label="Rating" active={filters.ratingMin ? `${filters.ratingMin}+` : undefined}>
-        <div className="flex gap-2">
-          {["4", "3"].map((r) => {
-            const selected = filters.ratingMin?.toString() === r;
-            return (
-              <button
-                key={r}
-                onClick={() => setFilter({ ratingMin: selected ? null : r })}
-                className={`rounded-sm border px-3 py-1 text-[13px] transition-colors ${
-                  selected
-                    ? "border-accent bg-accent/[0.06] text-accent"
-                    : "border-neutral-300 text-neutral-700 hover:border-neutral-400"
-                }`}
-              >
-                {r}+
-              </button>
-            );
-          })}
-        </div>
-      </Section>
-
-      <Section label="Availability" active={filters.inStock ? "In Stock" : undefined}>
-        <label className="flex cursor-pointer items-center gap-2 px-2 py-1 text-[13px] text-neutral-700">
-          <input
-            type="checkbox"
-            checked={!!filters.inStock}
-            onChange={(e) => setFilter({ inStock: e.target.checked ? "1" : null })}
-            className="accent-accent"
-          />
-          In Stock Only
-        </label>
       </Section>
     </aside>
   );

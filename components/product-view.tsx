@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { STORE_NAME } from "@/lib/config";
-import type { ProductResponse, ShelfPoint } from "@/lib/types";
+import { productCache } from "@/lib/product-cache";
+import type { ProductOnlyResponse, ProductPayload, ShelfPoint, ShelvesResponse } from "@/lib/types";
 import { ProductCard } from "@/components/product-card";
 
 export function ProductView({ asin }: { asin: string }) {
@@ -12,35 +13,52 @@ export function ProductView({ asin }: { asin: string }) {
   const persona = sp.get("persona") ?? "";
   const q = sp.get("q") ?? "";
 
-  const [data, setData] = useState<ProductResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  // Loading is derived: the response on screen trails the live asin+persona key
-  // until its fetch lands. This keeps every setState inside an async callback.
   const fetchKey = `${asin}::${persona}`;
-  const [appliedKey, setAppliedKey] = useState<string | null>(null);
-  const loading = appliedKey !== fetchKey;
+  // Product hero: painted from the click-time cache when present (no retrieve),
+  // otherwise from /api/product. Shelves always come from /api/product/[asin]/
+  // shelves in parallel, so the hero never waits on the recommend calls.
+  const [product, setProduct] = useState<ProductPayload | null>(null);
+  const [productError, setProductError] = useState(false);
+  // Product-call latency, null on a cache hit (no product call was made) so the
+  // chip only counts calls actually issued.
+  const [productMeta, setProductMeta] = useState<{ ms: number; reqs: number } | null>(null);
+  const [shelvesData, setShelvesData] = useState<ShelvesResponse | null>(null);
 
   useEffect(() => {
     const ac = new AbortController();
-    fetch(`/api/product/${asin}?persona=${encodeURIComponent(persona)}`, { signal: ac.signal })
+    const cached = productCache.get(asin);
+    // Reset to the new product's state on navigation between product pages.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setProduct(cached ?? null);
+    setProductError(false);
+    setProductMeta(null);
+    setShelvesData(null);
+
+    if (!cached) {
+      fetch(`/api/product/${asin}?persona=${encodeURIComponent(persona)}`, { signal: ac.signal })
+        .then((r) => r.json())
+        .then((d: ProductOnlyResponse & { error?: string }) => {
+          if (ac.signal.aborted) return;
+          if (d.error) {
+            setProductError(true);
+            return;
+          }
+          setProduct(d.product);
+          setProductMeta({ ms: d.serverTimeMs, reqs: d.requestCount });
+        })
+        .catch((e) => {
+          if (e.name !== "AbortError") setProductError(true);
+        });
+    }
+
+    fetch(`/api/product/${asin}/shelves?persona=${encodeURIComponent(persona)}`, { signal: ac.signal })
       .then((r) => r.json())
-      .then((d: ProductResponse & { error?: string }) => {
-        if (ac.signal.aborted) return;
-        if (d.error) {
-          setError(d.error);
-          setData(null);
-        } else {
-          setData(d);
-          setError(null);
-        }
-        setAppliedKey(fetchKey);
+      .then((d: ShelvesResponse & { error?: string }) => {
+        if (ac.signal.aborted || d.error) return;
+        setShelvesData(d);
       })
-      .catch((e) => {
-        if (e.name !== "AbortError") {
-          setError(String(e));
-          setAppliedKey(fetchKey);
-        }
-      });
+      .catch(() => {});
+
     return () => ac.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchKey]);
@@ -50,6 +68,9 @@ export function ProductView({ asin }: { asin: string }) {
   const backHref = `/?${backParams}`;
   // Product-page shelf cards keep the persona so their pages stay personalized.
   const productHref = (a: string) => `/product/${a}?${new URLSearchParams(persona ? { persona } : {})}`;
+
+  const totalMs = (productMeta?.ms ?? 0) + (shelvesData?.serverTimeMs ?? 0);
+  const totalReqs = (productMeta?.reqs ?? 0) + (shelvesData?.requestCount ?? 0);
 
   return (
     <div className="mx-auto max-w-[1400px] px-6">
@@ -66,31 +87,51 @@ export function ProductView({ asin }: { asin: string }) {
         ← Back to Search
       </Link>
 
-      {loading && <p className="py-24 text-center text-neutral-500">Loading…</p>}
-      {error && !loading && (
+      {!product && productError && (
         <p className="py-24 text-center text-neutral-500">Product not found</p>
       )}
+      {!product && !productError && (
+        <p className="py-24 text-center text-neutral-500">Loading…</p>
+      )}
 
-      {data && !loading && (
+      {product && (
         <>
-          <Detail product={data.product} />
+          <Detail product={product} />
 
           <p className="mt-12 font-mono text-[13px] text-accent">
-            {data.serverTimeMs} ms · {data.requestCount} Qdrant requests
+            {shelvesData ? `${totalMs} ms · ${totalReqs} Qdrant requests` : "…"}
           </p>
 
-          <Shelf title="Similar" points={data.shelves.similar} productHref={productHref} />
-          {data.shelves.visuallySimilar && (
-            <Shelf title="Visually Similar" points={data.shelves.visuallySimilar} productHref={productHref} />
+          {shelvesData ? (
+            <>
+              <Shelf title="Similar" points={shelvesData.shelves.similar} productHref={productHref} />
+              {shelvesData.shelves.visuallySimilar && (
+                <Shelf
+                  title="Visually Similar"
+                  points={shelvesData.shelves.visuallySimilar}
+                  productHref={productHref}
+                />
+              )}
+              <Shelf
+                title="Shoppers Like You Also Bought"
+                points={shelvesData.shelves.alsoBought}
+                productHref={productHref}
+              />
+            </>
+          ) : (
+            <>
+              <ShelfSkeleton />
+              <ShelfSkeleton />
+              <ShelfSkeleton />
+            </>
           )}
-          <Shelf title="Shoppers Like You Also Bought" points={data.shelves.alsoBought} productHref={productHref} />
         </>
       )}
     </div>
   );
 }
 
-function Detail({ product: p }: { product: ProductResponse["product"] }) {
+function Detail({ product: p }: { product: ProductPayload }) {
   const outOfStock = p.stock === 0;
   return (
     <div className="mt-4 grid grid-cols-1 gap-10 md:grid-cols-[1fr_1fr]">
@@ -175,6 +216,24 @@ function Shelf({
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+// Neutral placeholder while a shelf's recommend call is still in flight. Plain
+// blocks, no animation lib.
+function ShelfSkeleton() {
+  return (
+    <section className="mt-10">
+      <div className="mb-4 h-3 w-40 bg-neutral-100" />
+      <div className="flex gap-5 overflow-hidden pb-2">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="w-[180px] shrink-0">
+            <div className="aspect-[3/4] bg-neutral-100" />
+            <div className="mt-2 h-3 w-3/4 bg-neutral-100" />
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

@@ -7,10 +7,11 @@ import { STORE_NAME } from "@/lib/config";
 import { resolveWeights, type Weights } from "@/lib/formula";
 import type { Filters, ShelfPoint, FacetsResponse, Preset, ShelfImpact } from "@/lib/types";
 import type { PersonaSummary } from "@/lib/personas";
-import { FacetRail } from "@/components/facet-rail";
+import { FacetRail, PriceFilter } from "@/components/facet-rail";
 import { ProductCard } from "@/components/product-card";
 import { MerchandiserDesk } from "@/components/merchandiser-desk";
 import { PersonaPanel } from "@/components/persona-panel";
+import { EntryOverlay } from "@/components/entry-overlay";
 import presetsJson from "@/fixtures/presets.json";
 
 const PRESETS = presetsJson as Preset[];
@@ -89,6 +90,10 @@ export function Storefront({
   const personaId = sp.get("persona") ?? personas[0].id;
   const activePersona = personas.find((p) => p.id === personaId) ?? personas[0];
   const autoplay = sp.get("autoplay") === "1";
+  // Persona-first entry screen: no persona in the URL and no auto-play means the
+  // visitor hasn't picked a shopper yet, so show the entry overlay instead of
+  // the store. Any ?persona= link (shared, auto-play, product page) skips it.
+  const showEntry = !sp.get("persona") && !autoplay;
   // desk=1 opens the merchandiser desk. Deriving it from the URL keeps manual
   // open/close working, makes a desk-open view shareable, and lets auto-play
   // open the desk with a plain param.
@@ -228,6 +233,7 @@ export function Storefront({
   // Shelf fetch: reacts to any param change. AbortController drops stale
   // responses; the previous grid stays on screen while the next one loads.
   useEffect(() => {
+    if (showEntry) return; // no shopper picked yet; the overlay covers the store
     shelfAbort.current?.abort();
     const ac = new AbortController();
     shelfAbort.current = ac;
@@ -274,6 +280,7 @@ export function Storefront({
 
   // Facet counts: react to filter changes only, not to every keystroke.
   useEffect(() => {
+    if (showEntry) return;
     facetAbort.current?.abort();
     const ac = new AbortController();
     facetAbort.current = ac;
@@ -291,11 +298,17 @@ export function Storefront({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterKey]);
 
+  // Persona-first entry: cover the store until a shopper is picked. Selecting a
+  // card writes ?persona= (via router.replace) and this unmounts.
+  if (showEntry) {
+    return <EntryOverlay personas={personas} onSelect={(id) => updateParams({ persona: id })} />;
+  }
+
   // Active pre-filter chips: one removable chip per applied filter, so the
   // current filter state is always visible above the wall.
   const chips: { label: string; onRemove: () => void }[] = [];
   if (filters.department) chips.push({ label: filters.department, onRemove: () => setFilter({ department: null }) });
-  if (filters.group) chips.push({ label: filters.group, onRemove: () => setFilter({ group: null }) });
+  if (filters.group) chips.push({ label: filters.group, onRemove: () => setFilter({ group: null, category: null }) });
   if (filters.category) chips.push({ label: filters.category, onRemove: () => setFilter({ category: null }) });
   if (filters.brand) chips.push({ label: filters.brand, onRemove: () => setFilter({ brand: null }) });
   if (filters.priceMin !== undefined || filters.priceMax !== undefined) {
@@ -397,17 +410,63 @@ export function Storefront({
         <FacetRail facets={facets} filters={filters} setFilter={setFilter} />
 
         <section>
-          <div className="mb-4 flex items-baseline gap-3 text-[13px]">
-            <span
-              className={`font-mono text-accent transition-opacity ${loading ? "opacity-40" : "opacity-100"}`}
-            >
-              {serverTimeMs !== null ? `${serverTimeMs} ms · 1 Qdrant request` : "…"}
-            </span>
-            {facets && (
-              <span className="font-mono text-neutral-400">
-                + {facets.requestCount} facet requests · {facets.serverTimeMs} ms
+          {/* Toolbar: latency chip on the left, the price / rating / stock
+              filters on the right, one row above the grid. */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-[13px]">
+            <div className="flex items-baseline gap-3">
+              <span
+                className={`font-mono text-accent transition-opacity ${loading ? "opacity-40" : "opacity-100"}`}
+              >
+                {serverTimeMs !== null ? `${serverTimeMs} ms · 1 Qdrant request` : "…"}
               </span>
-            )}
+              {facets && (
+                <span className="font-mono text-neutral-400">
+                  + {facets.requestCount} facet requests · {facets.serverTimeMs} ms
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <span className="text-neutral-500">Price</span>
+                <PriceFilter
+                  key={`${filters.priceMin ?? ""}-${filters.priceMax ?? ""}`}
+                  min={filters.priceMin}
+                  max={filters.priceMax}
+                  onCommit={(min, max) => setFilter({ priceMin: min || null, priceMax: max || null })}
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span className="text-neutral-500">Rating</span>
+                {["4", "3"].map((r) => {
+                  const selected = filters.ratingMin?.toString() === r;
+                  return (
+                    <button
+                      key={r}
+                      onClick={() => setFilter({ ratingMin: selected ? null : r })}
+                      className={`rounded-sm border px-2 py-1 transition-colors ${
+                        selected
+                          ? "border-accent bg-accent/[0.06] text-accent"
+                          : "border-neutral-300 text-neutral-700 hover:border-neutral-400"
+                      }`}
+                    >
+                      {r}+
+                    </button>
+                  );
+                })}
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-1.5 text-neutral-700">
+                <input
+                  type="checkbox"
+                  checked={!!filters.inStock}
+                  onChange={(e) => setFilter({ inStock: e.target.checked ? "1" : null })}
+                  className="accent-accent"
+                />
+                In Stock
+              </label>
+            </div>
           </div>
 
           {chips.length > 0 && (

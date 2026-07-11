@@ -49,8 +49,16 @@ export type ShelfResponse = {
   nowIso: string;
 };
 
-export type ProductResponse = {
+// Product page is served by two endpoints: the retrieve (product only) and the
+// recommend shelves. The client fetches them in parallel so the hero paints
+// without waiting for the shelves.
+export type ProductOnlyResponse = {
   product: ProductPayload;
+  serverTimeMs: number;
+  requestCount: number;
+};
+
+export type ShelvesResponse = {
   shelves: {
     similar: ShelfPoint[];
     visuallySimilar: ShelfPoint[] | null;

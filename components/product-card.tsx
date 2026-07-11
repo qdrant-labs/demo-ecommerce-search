@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { scoreBreakdown, type Weights } from "@/lib/formula";
 import { thumbUrl } from "@/lib/image";
+import { productCache } from "@/lib/product-cache";
 import type { ShelfPoint } from "@/lib/types";
 
 export function ProductCard({
@@ -66,7 +67,15 @@ export function ProductCard({
   const style = { viewTransitionName: `p-${p.asin}` };
 
   return href ? (
-    <Link href={href} className={className} style={style}>
+    // Click-time cache write: the grid payload is the same shape the product
+    // retrieve returns, so the product page can paint the hero from it with no
+    // fetch.
+    <Link
+      href={href}
+      className={className}
+      style={style}
+      onClick={() => productCache.set(p.asin, p)}
+    >
       {inner}
     </Link>
   ) : (
