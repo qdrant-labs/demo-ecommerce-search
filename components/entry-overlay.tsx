@@ -35,7 +35,6 @@ export function EntryOverlay({
       name: p.name,
       blurb: p.blurb,
       sampleProducts: [],
-      returnSample: [],
     }));
 
   return (

@@ -23,47 +23,80 @@ OUT_FILE = Path("fixtures/personas.json")
 HISTORY_SIZE = 40
 RETURNS_SIZE = 3
 
+# Each persona shops several interests, like a real account: a primary hobby
+# plus everyday basics. The history blends purchases across all of them.
 PERSONAS = [
     {
         "id": "maya",
         "name": "Maya",
-        "blurb": "Trail running, hiking, and anything for the outdoors",
-        "buys": "women's trail running shoes hiking outdoor gear",
+        "blurb": "Trail running, hiking gear, and comfortable basics",
+        "buys": [
+            "women's trail running shoes",
+            "women's rain jacket hiking",
+            "women's casual joggers",
+            "athletic socks women",
+        ],
         "returns": "high heels evening clutch",
     },
     {
         "id": "james",
         "name": "James",
-        "blurb": "Office classics, tailored fits, and good leather",
-        "buys": "men's oxford dress shirt chinos leather belt",
+        "blurb": "Office classics, good leather, and clean sneakers",
+        "buys": [
+            "men's oxford dress shirt",
+            "men's slim chinos",
+            "men's leather belt wallet",
+            "men's minimal white sneakers",
+        ],
         "returns": "graphic hoodie neon sneakers",
     },
     {
         "id": "sofia",
         "name": "Sofia",
-        "blurb": "Boho prints, flowing dresses, and layered jewelry",
-        "buys": "women's boho maxi dress layered necklace sandals",
+        "blurb": "Boho dresses, layered jewelry, and denim",
+        "buys": [
+            "women's boho maxi dress",
+            "layered necklace boho jewelry",
+            "women's flat sandals",
+            "denim jacket women",
+        ],
         "returns": "running cleats compression tights",
     },
     {
         "id": "derek",
         "name": "Derek",
-        "blurb": "Streetwear, hoodies, and limited sneakers",
-        "buys": "men's streetwear hoodie retro sneakers snapback",
+        "blurb": "Streetwear, retro sneakers, and caps",
+        "buys": [
+            "men's graphic hoodie streetwear",
+            "retro basketball sneakers",
+            "men's snapback cap",
+            "men's cargo pants",
+        ],
         "returns": "wingtip dress shoes cufflinks",
     },
     {
         "id": "priya",
         "name": "Priya",
-        "blurb": "Yoga, athleisure, and studio-to-street looks",
-        "buys": "women's yoga leggings sports bra athleisure",
+        "blurb": "Yoga, running, and studio-to-street looks",
+        "buys": [
+            "women's yoga leggings high waist",
+            "sports bra medium support",
+            "women's cushioned running shoes",
+            "canvas tote bag",
+        ],
         "returns": "stiletto pumps sequin dress",
     },
     {
         "id": "walt",
         "name": "Walt",
-        "blurb": "Workwear, flannel, and winter boots",
-        "buys": "men's winter work boots flannel shirt insulated jacket",
+        "blurb": "Flannel, work boots, and everything winter",
+        "buys": [
+            "men's flannel shirt",
+            "men's waterproof work boots",
+            "men's insulated winter jacket",
+            "men's straight fit jeans",
+            "wool beanie men",
+        ],
         "returns": "linen shorts boat shoes",
     },
 ]
@@ -89,24 +122,33 @@ def main() -> None:
 
     out = []
     for persona in PERSONAS:
-        # Over-fetch, then keep distinct titles only: the catalog lists
-        # color/size variants as separate items, and a history of 12 copies of
-        # one product makes a degenerate taste vector.
-        candidates = client.query_points(
-            COLLECTION,
-            query=Document(text=persona["buys"], model=DENSE_MODEL),
-            using="dense",
-            query_filter=reviewed,
-            limit=HISTORY_SIZE * 6,
-            with_payload=["asin", "title"],
-        ).points
+        # Blend the history evenly across the persona's interests, keeping
+        # distinct titles only (the catalog lists color/size variants as
+        # separate items, and a history of near-duplicates makes a degenerate
+        # taste vector).
+        per_interest = -(-HISTORY_SIZE // len(persona["buys"]))  # ceil
         seen_titles: set[str] = set()
+        seen_asins: set[str] = set()
         history = []
-        for p in candidates:
-            if p.payload["title"] in seen_titles:
-                continue
-            seen_titles.add(p.payload["title"])
-            history.append(p)
+        for interest in persona["buys"]:
+            candidates = client.query_points(
+                COLLECTION,
+                query=Document(text=interest, model=DENSE_MODEL),
+                using="dense",
+                query_filter=reviewed,
+                limit=per_interest * 6,
+                with_payload=["asin", "title"],
+            ).points
+            taken = 0
+            for p in candidates:
+                if p.payload["title"] in seen_titles or p.payload["asin"] in seen_asins:
+                    continue
+                seen_titles.add(p.payload["title"])
+                seen_asins.add(p.payload["asin"])
+                history.append(p)
+                taken += 1
+                if taken == per_interest or len(history) == HISTORY_SIZE:
+                    break
             if len(history) == HISTORY_SIZE:
                 break
         returns = client.query_points(

@@ -18,6 +18,15 @@ body {
   animation-duration: 0.28s;
 }
 
+/* Carousel rails scroll horizontally without showing a scrollbar; the page
+   arrows carry the affordance. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Dark-surface form controls in the merchandiser desk. */
 .range-dark {
   accent-color: var(--color-accent-bright);

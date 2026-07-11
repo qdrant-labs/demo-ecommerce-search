@@ -79,14 +79,6 @@ export function PersonaCardView({
         </div>
       )}
 
-      {card.returnSample.length > 0 && (
-        <div className="mt-3">
-          <p className={`${HEADING} mb-1`}>Often Returns</p>
-          <p className="text-[12px] leading-relaxed text-neutral-500">
-            {card.returnSample.join(", ")}
-          </p>
-        </div>
-      )}
     </button>
   );
 }

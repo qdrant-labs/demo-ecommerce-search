@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240">
+  <defs></defs>
+  <rect width="560" height="240" fill="#0B0F19"></rect>
+  <g transform="translate(-22 0)">
+  <path d="M100 66 C97 20 155 20 152 66" fill="none" stroke="#A81C3B" stroke-width="10" stroke-linecap="round"></path>
+  <polygon fill="#A81C3B" points="158 80 182 66 176 200 150 208"></polygon>
+  <path d="M46 80 L158 80 L151 206 Q150.6 214 142.5 214 L61.5 214 Q53.4 214 53 206 Z" fill="#DC244C"></path>
+  <polygon fill="#F0567A" points="46 80 158 80 182 66 70 66"></polygon>
+  <path d="M74 80 C71 34 129 34 126 80" fill="none" stroke="#F0567A" stroke-width="10" stroke-linecap="round"></path>
+  
+  <g transform="translate(60.6 108) scale(0.46)">
+    <polygon fill="#ffffff" fill-rule="evenodd" points="86.6 0 0 50 0 150 86.6 200 119.08 181.25 119.08 143.75 86.6 162.5 32.48 131.25 32.48 68.75 86.6 37.5 140.73 68.75 140.73 193.75 173.21 175 173.21 50"></polygon>
+    <polygon fill="#ffffff" points="54.13 81.25 54.13 118.75 86.6 137.5 119.08 118.75 119.08 81.25 86.6 62.5 54.13 81.25"></polygon>
+  </g></g>
+  <text x="176" y="102" fill="#FCFDFF" font-family="&#39;Mona Sans&#39;,Helvetica,Arial,sans-serif" font-weight="700" font-size="70" letter-spacing="-1.4">Qdrant</text>
+  <text x="176" y="180" fill="#F0567A" font-family="&#39;Mona Sans&#39;,Helvetica,Arial,sans-serif" font-weight="700" font-size="70" letter-spacing="-1.4">Shopping</text>
+</svg>

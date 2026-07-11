@@ -76,6 +76,17 @@ export type ShelvesResponse = {
   personaId: string;
 };
 
+// Personalized home page: four shelves in one response. Each section is a
+// title + its ranked points; the client renders one carousel per section.
+export type HomeSection = { key: string; title: string; points: ShelfPoint[] };
+
+export type HomeResponse = {
+  sections: HomeSection[];
+  serverTimeMs: number;
+  requestCount: number;
+  nowIso: string;
+};
+
 export type FacetHit = { value: string; count: number };
 
 // The before/after readout shown in the desk after a weights or preset change
@@ -104,5 +115,4 @@ export type PersonaCard = {
   name: string;
   blurb: string;
   sampleProducts: { asin: string; title: string; image_url: string }[];
-  returnSample: string[];
 };

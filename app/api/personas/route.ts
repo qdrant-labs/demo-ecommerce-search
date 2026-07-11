@@ -16,14 +16,14 @@ export async function GET() {
   if (cache) return Response.json(cache);
 
   // Full history per persona (sample picked after payload lookup, so variant
-  // listings with identical titles don't fill all three slots); first 2
-  // returns. Taste vectors stay out.
+  // listings with identical titles don't fill all four slots). Taste vectors
+  // and returns stay server-side.
   const wanted = personaSummaries.map((s) => {
     const p = getPersona(s.id)!;
-    return { s, history: p.history_asins, returns: p.return_asins.slice(0, 2) };
+    return { s, history: p.history_asins };
   });
 
-  const allAsins = [...new Set(wanted.flatMap((w) => [...w.history, ...w.returns]))];
+  const allAsins = [...new Set(wanted.flatMap((w) => w.history))];
   const idToAsin = new Map(allAsins.map((a) => [asinToPointId(a), a]));
 
   try {
@@ -37,7 +37,7 @@ export async function GET() {
       if (asin && r.payload) byAsin.set(asin, r.payload);
     }
 
-    cache = wanted.map(({ s, history, returns }) => ({
+    cache = wanted.map(({ s, history }) => ({
       id: s.id,
       name: s.name,
       blurb: s.blurb,
@@ -53,9 +53,6 @@ export async function GET() {
         }
         return out;
       })(),
-      returnSample: returns
-        .map((asin) => byAsin.get(asin)?.title)
-        .filter((t): t is string => Boolean(t)),
     }));
     return Response.json(cache);
   } catch (e) {

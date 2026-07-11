@@ -50,7 +50,6 @@ export function PersonaPanel({
       name: p.name,
       blurb: p.blurb,
       sampleProducts: [],
-      returnSample: [],
     }));
 
   return (

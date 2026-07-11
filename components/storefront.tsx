@@ -7,9 +7,10 @@ import { STORE_NAME } from "@/lib/config";
 import { resolveWeights, type Weights } from "@/lib/formula";
 import { thumbUrl } from "@/lib/image";
 import { productCache } from "@/lib/product-cache";
-import type { Filters, ShelfPoint, FacetsResponse, Preset, ShelfImpact } from "@/lib/types";
+import type { Filters, ShelfPoint, FacetsResponse, HomeResponse, Preset, ShelfImpact } from "@/lib/types";
 import type { PersonaSummary } from "@/lib/personas";
 import { FacetRail, PriceFilter } from "@/components/facet-rail";
+import { Carousel, CarouselSkeleton } from "@/components/carousel";
 import { ProductCard } from "@/components/product-card";
 import { MerchandiserDesk } from "@/components/merchandiser-desk";
 import { PersonaPanel } from "@/components/persona-panel";
@@ -86,6 +87,11 @@ const SUGGEST_SECTION: Record<SuggestItem["kind"], string> = {
   brand: "Brands",
 };
 
+// A shelf response ready to show: the points plus the query that produced them
+// (grid card hrefs carry it), the weights key that scored them (for the impact
+// diff), and the server clock (for the freshness readouts).
+type ShelfData = { points: ShelfPoint[]; q: string; nowIso: string; weightsKey: string };
+
 export function Storefront({
   personas,
   catalogCount,
@@ -125,6 +131,11 @@ export function Storefront({
   const [points, setPoints] = useState<ShelfPoint[]>([]);
   const [serverTimeMs, setServerTimeMs] = useState<number | null>(null);
   const [nowIso, setNowIso] = useState<string>("");
+  // The query that produced the points on screen. Grid card hrefs carry it (so
+  // a product page's Back link restores that search); using the applied value,
+  // not the live q, keeps the frozen grid byte-identical while the dropdown is
+  // open and a newer q has already committed.
+  const [shownQ, setShownQ] = useState("");
   const [facets, setFacets] = useState<FacetsResponse | null>(null);
   const [text, setText] = useState(q);
   const [personaOpen, setPersonaOpen] = useState(false);
@@ -133,6 +144,16 @@ export function Storefront({
   // loaded facets). highlight indexes the flat suggestion list for keyboard nav.
   const [searchFocused, setSearchFocused] = useState(false);
   const [highlight, setHighlight] = useState(-1);
+  // Latest shelf response NOT yet applied to the grid: while the dropdown is
+  // open the grid is frozen, so responses land here. State, not a ref, because
+  // the dropdown's Products section renders fresh results from it; the grid
+  // ignores it. Applied with one View Transition when the dropdown closes.
+  const [held, setHeld] = useState<ShelfData | null>(null);
+  // Home mode: no query, no filters, a persona picked. The grid gives way to
+  // the four personalized carousels; any typed query or filter click leaves it.
+  const filtersActive = Object.values(filters).some((v) => v !== undefined);
+  const homeMode = !q && !filtersActive;
+  const [home, setHome] = useState<HomeResponse | null>(null);
   // Shelf Impact readout, recomputed only when a weights/preset change reorders
   // the wall; it persists across query/filter/persona changes until the next
   // scoring change.
@@ -257,6 +278,38 @@ export function Storefront({
     return () => clearTimeout(t);
   }, [text, q, autoplay, updateParams]);
 
+  // Put a shelf response on the grid: impact diff on a scoring change, then
+  // the points themselves. Shared by the fetch path and the held-apply path.
+  const applyShelf = useCallback((data: ShelfData) => {
+    const prev = displayedPoints.current;
+    // A scoring change is a weights/preset flip: the weights key moved.
+    // Query/filter/persona changes leave it untouched, so they don't
+    // trigger the impact diff.
+    const scoringChanged =
+      appliedWeightsKey.current !== null && appliedWeightsKey.current !== data.weightsKey;
+    if (scoringChanged && prev.length && data.points.length) {
+      setImpact(computeImpact(prev, data.points, data.nowIso));
+    }
+    appliedWeightsKey.current = data.weightsKey;
+    displayedPoints.current = data.points;
+    setPoints(data.points);
+    setShownQ(data.q);
+    setNowIso(data.nowIso);
+  }, []);
+
+  // FLIP reorder via the native View Transitions API when supported. Skipped in
+  // home mode: the same product can sit in two carousels, and duplicate
+  // view-transition-names abort the transition with a console error.
+  const dropdownOpenRef = useRef(false);
+  const homeModeRef = useRef(homeMode);
+  const withViewTransition = useCallback((fn: () => void) => {
+    if (!homeModeRef.current && typeof document !== "undefined" && document.startViewTransition) {
+      document.startViewTransition(() => flushSync(fn));
+    } else {
+      fn();
+    }
+  }, []);
+
   // Shelf fetch: reacts to any param change. AbortController drops stale
   // responses; the previous grid stays on screen while the next one loads.
   useEffect(() => {
@@ -274,30 +327,19 @@ export function Storefront({
       .then((data: { points: ShelfPoint[]; serverTimeMs: number; nowIso: string; requestJson?: { query: unknown } }) => {
         if (ac.signal.aborted) return;
         setFormulaQuery(data.requestJson?.query ?? null);
-        const apply = () => {
-          const prev = displayedPoints.current;
-          const nextPoints = data.points ?? [];
-          // A scoring change is a weights/preset flip: the weights key moved.
-          // Query/filter/persona changes leave it untouched, so they don't
-          // trigger the impact diff.
-          const scoringChanged =
-            appliedWeightsKey.current !== null && appliedWeightsKey.current !== weightsKey;
-          if (scoringChanged && prev.length && nextPoints.length) {
-            setImpact(computeImpact(prev, nextPoints, data.nowIso ?? nowIso));
-          }
-          appliedWeightsKey.current = weightsKey;
-          displayedPoints.current = nextPoints;
-          setPoints(nextPoints);
-          setServerTimeMs(data.serverTimeMs ?? null);
-          setNowIso(data.nowIso ?? "");
-          setAppliedKey(fetchKey);
-        };
-        // FLIP reorder via the native View Transitions API when supported.
-        if (typeof document !== "undefined" && document.startViewTransition) {
-          document.startViewTransition(() => flushSync(apply));
-        } else {
-          apply();
+        // The chip updates numbers even while the grid is frozen, and a held
+        // response still marks the key applied so "loading" never sticks.
+        setServerTimeMs(data.serverTimeMs ?? null);
+        setAppliedKey(fetchKey);
+        const shelf: ShelfData = { points: data.points ?? [], q, nowIso: data.nowIso ?? "", weightsKey };
+        if (dropdownOpenRef.current) {
+          // Dropdown open: hold instead of applying, so the grid neither swaps
+          // nor FLIPs under it. Newest response wins.
+          setHeld(shelf);
+          return;
         }
+        setHeld(null);
+        withViewTransition(() => applyShelf(shelf));
       })
       .catch((e) => {
         if (e.name !== "AbortError") setAppliedKey(fetchKey);
@@ -325,13 +367,45 @@ export function Storefront({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterKey]);
 
-  // Autocomplete suggestions, rebuilt from the current shelf + loaded facets as
-  // the user types. No new request: `points` already updates search-as-you-type.
+  // Home sections: one /api/home call per persona while in home mode.
+  const homeKey = !showEntry && homeMode ? personaId : null;
+  useEffect(() => {
+    if (!homeKey) return;
+    const ac = new AbortController();
+    // Clear stale sections when the persona changes, so skeletons show instead.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHome(null);
+    fetch(`/api/home?persona=${encodeURIComponent(homeKey)}`, { signal: ac.signal })
+      .then((r) => r.json())
+      .then((data: HomeResponse & { error?: string }) => {
+        if (!ac.signal.aborted && !data.error) setHome(data);
+      })
+      .catch(() => {});
+    return () => ac.abort();
+  }, [homeKey]);
+
+  // Autocomplete suggestions, rebuilt from the freshest shelf + loaded facets
+  // as the user types. No new request: the shelf fetch already runs per
+  // keystroke; while the dropdown holds the grid frozen, `held` carries the
+  // fresh points the Products section needs.
   const query = text.trim().toLowerCase();
   const dropdownOpen = !autoplay && searchFocused && query.length >= 2;
+  useEffect(() => {
+    dropdownOpenRef.current = dropdownOpen;
+    homeModeRef.current = homeMode;
+  });
+  // Dropdown closed (blur, Escape, selection, Enter-commit): apply the newest
+  // held response with a single View Transition.
+  useEffect(() => {
+    if (dropdownOpen || !held) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHeld(null);
+    withViewTransition(() => applyShelf(held));
+  }, [dropdownOpen, held, withViewTransition, applyShelf]);
+  const suggestPoints = held?.points ?? points;
   const suggestions = useMemo<SuggestItem[]>(() => {
     if (!dropdownOpen) return [];
-    const products: SuggestItem[] = points
+    const products: SuggestItem[] = suggestPoints
       .slice(0, 5)
       .map((point) => ({ kind: "product", point }));
     const catSource = [
@@ -352,7 +426,7 @@ export function Storefront({
       .slice(0, 4)
       .map((h) => ({ kind: "brand", value: h.value }));
     return [...products, ...categories, ...brands];
-  }, [dropdownOpen, points, facets, query]);
+  }, [dropdownOpen, suggestPoints, facets, query]);
 
   // Persona-first entry: cover the store until a shopper is picked. Selecting a
   // card writes ?persona= (via router.replace) and this unmounts.
@@ -414,6 +488,10 @@ export function Storefront({
       if (highlight >= 0 && highlight < suggestions.length) {
         e.preventDefault();
         selectSuggestion(suggestions[highlight]);
+      } else {
+        // Enter with nothing highlighted commits the query: close the dropdown
+        // so the frozen grid applies (the debounce writes q to the URL).
+        setSearchFocused(false);
       }
     } else if (e.key === "Escape") {
       // Only act while the dropdown is open, and stop here so this never reaches
@@ -584,16 +662,24 @@ export function Storefront({
       <div className="grid grid-cols-[220px_1fr] gap-10 pb-16">
         <FacetRail facets={facets} filters={filters} setFilter={setFilter} />
 
-        <section>
+        {/* min-w-0: without it the 1fr column stretches to fit a carousel's
+            full content width instead of letting it scroll. */}
+        <section className="min-w-0">
           {/* Toolbar: latency chip on the left, the price / rating / stock
               filters on the right, one row above the grid. */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-[13px]">
             <div className="flex items-baseline gap-3">
-              <span
-                className={`font-mono text-accent transition-opacity ${loading ? "opacity-40" : "opacity-100"}`}
-              >
-                {serverTimeMs !== null ? `${serverTimeMs} ms · 1 Qdrant request` : "…"}
-              </span>
+              {homeMode ? (
+                <span className="font-mono text-accent">
+                  {home ? `${home.serverTimeMs} ms · ${home.requestCount} Qdrant requests` : "…"}
+                </span>
+              ) : (
+                <span
+                  className={`font-mono text-accent transition-opacity ${loading ? "opacity-40" : "opacity-100"}`}
+                >
+                  {serverTimeMs !== null ? `${serverTimeMs} ms · 1 Qdrant request` : "…"}
+                </span>
+              )}
               {facets && (
                 <span className="font-mono text-neutral-400">
                   + {facets.requestCount} facet requests · {facets.serverTimeMs} ms
@@ -668,7 +754,38 @@ export function Storefront({
             </div>
           )}
 
-          {points.length === 0 && !loading ? (
+          {homeMode ? (
+            // Personalized home: four carousels from one /api/home response.
+            // Score breakdowns are omitted: each row is ranked by its own
+            // weights, not the merchandiser's, so the grid breakdown wouldn't
+            // match.
+            home ? (
+              home.sections.map(
+                (s) =>
+                  s.points.length > 0 && (
+                    <section key={s.key} className="mb-10">
+                      <h2 className="mb-4 text-lg font-medium">{s.title}</h2>
+                      <Carousel>
+                        {s.points.map((p) => (
+                          <li key={p.payload.asin} className="w-[200px] shrink-0 snap-start">
+                            <ProductCard
+                              point={p}
+                              href={`/product/${p.payload.asin}?${new URLSearchParams({ persona: personaId })}`}
+                            />
+                          </li>
+                        ))}
+                      </Carousel>
+                    </section>
+                  ),
+              )
+            ) : (
+              <div className="space-y-10 pt-2">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <CarouselSkeleton key={i} />
+                ))}
+              </div>
+            )
+          ) : points.length === 0 && !loading ? (
             <p className="py-24 text-center text-neutral-500">No results</p>
           ) : (
             <div className="grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-3 lg:grid-cols-4">
@@ -676,9 +793,10 @@ export function Storefront({
                 <ProductCard
                   key={p.payload.asin}
                   point={p}
-                  // Carry persona + q so the product page personalizes its
-                  // shelves and a Back link can restore the search.
-                  href={`/product/${p.payload.asin}?${new URLSearchParams({ persona: personaId, ...(q ? { q } : {}) })}`}
+                  // Carry persona + the applied query so the product page
+                  // personalizes its shelves and a Back link can restore the
+                  // search that produced this grid.
+                  href={`/product/${p.payload.asin}?${new URLSearchParams({ persona: personaId, ...(shownQ ? { q: shownQ } : {}) })}`}
                   nowIso={nowIso}
                   weights={debouncedWeights}
                 />
