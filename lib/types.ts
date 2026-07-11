@@ -41,9 +41,12 @@ export type ShelfPoint = {
   score: number;
   payload: ProductPayload;
   // Cosine similarity between the persona's profile vector and this item's
-  // dense vector, computed server-side. Drives the "For {name}" badge. The
+  // dense vector, computed server-side. Shown in the hover score breakdown. The
   // vector itself never reaches the client.
   styleMatch?: number;
+  // Set when this item's asin is in the active persona's purchase history.
+  // Drives the "Purchased Before" pill; omitted otherwise.
+  purchasedBefore?: boolean;
 };
 
 export type ShelfResponse = {

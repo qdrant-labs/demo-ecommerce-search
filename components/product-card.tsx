@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { STYLE_MATCH_THRESHOLD } from "@/lib/config";
 import { scoreBreakdown, type Weights } from "@/lib/formula";
 import { thumbUrl } from "@/lib/image";
 import { productCache } from "@/lib/product-cache";
@@ -12,7 +11,6 @@ export function ProductCard({
   href,
   nowIso,
   weights,
-  personaFirstName,
 }: {
   point: ShelfPoint;
   href?: string;
@@ -20,16 +18,10 @@ export function ProductCard({
   // recommend shelves, where the score breakdown does not apply.
   nowIso?: string;
   weights?: Weights;
-  // First name of the active shopper, for the "For {name}" style-match badge.
-  personaFirstName?: string;
 }) {
   const p = point.payload;
   const outOfStock = p.stock === 0;
   const showBreakdown = weights !== undefined && nowIso !== undefined;
-  const showBadge =
-    personaFirstName !== undefined &&
-    point.styleMatch !== undefined &&
-    point.styleMatch >= STYLE_MATCH_THRESHOLD;
 
   const inner = (
     <>
@@ -47,9 +39,9 @@ export function ProductCard({
             className={`h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.02] ${outOfStock ? "opacity-40" : ""}`}
           />
         )}
-        {showBadge && (
+        {point.purchasedBefore && (
           <span className="absolute left-2 top-2 bg-white/90 px-2 py-0.5 text-[11px] font-medium text-accent">
-            For {personaFirstName}
+            Purchased Before
           </span>
         )}
         {outOfStock && (

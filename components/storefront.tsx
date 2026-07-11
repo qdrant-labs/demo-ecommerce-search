@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { STORE_NAME } from "@/lib/config";
 import { resolveWeights, type Weights } from "@/lib/formula";
+import { thumbUrl } from "@/lib/image";
+import { productCache } from "@/lib/product-cache";
 import type { Filters, ShelfPoint, FacetsResponse, Preset, ShelfImpact } from "@/lib/types";
 import type { PersonaSummary } from "@/lib/personas";
 import { FacetRail, PriceFilter } from "@/components/facet-rail";
@@ -70,6 +72,20 @@ function computeImpact(prev: ShelfPoint[], next: ShelfPoint[], nowIso: string): 
   return impact;
 }
 
+// One row in the search autocomplete. Products navigate to a product page;
+// categories/groups apply a filter and clear the query; brands apply a filter
+// and keep it.
+type SuggestItem =
+  | { kind: "product"; point: ShelfPoint }
+  | { kind: "category"; value: string; param: "group" | "category" }
+  | { kind: "brand"; value: string };
+
+const SUGGEST_SECTION: Record<SuggestItem["kind"], string> = {
+  product: "Products",
+  category: "Categories",
+  brand: "Brands",
+};
+
 export function Storefront({
   personas,
   catalogCount,
@@ -112,6 +128,11 @@ export function Storefront({
   const [facets, setFacets] = useState<FacetsResponse | null>(null);
   const [text, setText] = useState(q);
   const [personaOpen, setPersonaOpen] = useState(false);
+  // Search autocomplete: shows while the input is focused with >= 2 typed
+  // characters, built only from data already on the client (current shelf +
+  // loaded facets). highlight indexes the flat suggestion list for keyboard nav.
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [highlight, setHighlight] = useState(-1);
   // Shelf Impact readout, recomputed only when a weights/preset change reorders
   // the wall; it persists across query/filter/persona changes until the next
   // scoring change.
@@ -167,6 +188,16 @@ export function Storefront({
       const named: Record<string, string | null> = {};
       for (const [k, v] of Object.entries(patch)) {
         named[PARAM[k as keyof Filters]] = v;
+      }
+      // Department and category-group are top-level navigation, not refinements:
+      // changing either clears the search query, both the URL param and the
+      // input's local text. Sub-category, brand, price, rating, and stock keep
+      // the query. setText mirrors q the same way the auto-play branch does, so
+      // the debounce effect sees text === q ("") and doesn't rewrite a stale
+      // value back.
+      if ("department" in patch || "group" in patch) {
+        named.q = null;
+        setText("");
       }
       updateParams(named);
     },
@@ -294,6 +325,35 @@ export function Storefront({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterKey]);
 
+  // Autocomplete suggestions, rebuilt from the current shelf + loaded facets as
+  // the user types. No new request: `points` already updates search-as-you-type.
+  const query = text.trim().toLowerCase();
+  const dropdownOpen = !autoplay && searchFocused && query.length >= 2;
+  const suggestions = useMemo<SuggestItem[]>(() => {
+    if (!dropdownOpen) return [];
+    const products: SuggestItem[] = points
+      .slice(0, 5)
+      .map((point) => ({ kind: "product", point }));
+    const catSource = [
+      ...(facets?.category_group ?? []).map((h) => ({ value: h.value, param: "group" as const })),
+      ...(facets?.category ?? []).map((h) => ({ value: h.value, param: "category" as const })),
+    ];
+    const seenCat = new Set<string>();
+    const categories: SuggestItem[] = [];
+    for (const h of catSource) {
+      const key = h.value.toLowerCase();
+      if (seenCat.has(key) || !key.includes(query)) continue;
+      seenCat.add(key);
+      categories.push({ kind: "category", value: h.value, param: h.param });
+      if (categories.length >= 4) break;
+    }
+    const brands: SuggestItem[] = (facets?.brand ?? [])
+      .filter((h) => h.value.toLowerCase().includes(query))
+      .slice(0, 4)
+      .map((h) => ({ kind: "brand", value: h.value }));
+    return [...products, ...categories, ...brands];
+  }, [dropdownOpen, points, facets, query]);
+
   // Persona-first entry: cover the store until a shopper is picked. Selecting a
   // card writes ?persona= (via router.replace) and this unmounts.
   if (showEntry) {
@@ -317,17 +377,53 @@ export function Storefront({
     chips.push({ label: `${filters.ratingMin}+ Rating`, onRemove: () => setFilter({ ratingMin: null }) });
   }
   if (filters.inStock) chips.push({ label: "In Stock", onRemove: () => setFilter({ inStock: null }) });
+  // Clear All resets every filter but keeps the query: it is a filter reset, not
+  // top-level navigation, so it goes straight to the params and skips setFilter's
+  // department/group query-clear.
   const clearAll = () =>
-    setFilter({
-      department: null,
-      group: null,
-      category: null,
-      brand: null,
-      priceMin: null,
-      priceMax: null,
-      ratingMin: null,
-      inStock: null,
-    });
+    updateParams(Object.fromEntries(Object.values(PARAM).map((p) => [p, null])));
+
+  const selectSuggestion = (item: SuggestItem) => {
+    setSearchFocused(false);
+    setHighlight(-1);
+    if (item.kind === "product") {
+      // Same click-time cache write ProductCard does, so the product page paints
+      // the hero without a retrieve.
+      productCache.set(item.point.payload.asin, item.point.payload);
+      const params = new URLSearchParams({ persona: personaId, ...(q ? { q } : {}) });
+      router.push(`/product/${item.point.payload.asin}?${params}`);
+    } else if (item.kind === "category") {
+      // A category/group pick is navigation: apply the filter and clear q.
+      setText("");
+      updateParams({ [PARAM[item.param]]: item.value, q: null });
+    } else {
+      // A brand pick refines the current query, so q stays.
+      setFilter({ brand: item.value });
+    }
+  };
+
+  const onSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!dropdownOpen) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setHighlight((h) => Math.min(h + 1, suggestions.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setHighlight((h) => Math.max(h - 1, 0));
+    } else if (e.key === "Enter") {
+      if (highlight >= 0 && highlight < suggestions.length) {
+        e.preventDefault();
+        selectSuggestion(suggestions[highlight]);
+      }
+    } else if (e.key === "Escape") {
+      // Only act while the dropdown is open, and stop here so this never reaches
+      // the auto-play ESC handler (which is scoped to autoplay=1 anyway).
+      e.preventDefault();
+      e.stopPropagation();
+      setSearchFocused(false);
+      setHighlight(-1);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-[1400px] px-6">
@@ -390,13 +486,32 @@ export function Storefront({
         }}
       />
 
-      <div className="py-6">
+      <div
+        className="relative py-6"
+        // Close the dropdown when focus leaves the input + dropdown together
+        // (click-outside / tab-away). relatedTarget stays inside when a
+        // suggestion button is focused, so selecting one doesn't close early.
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setSearchFocused(false);
+            setHighlight(-1);
+          }
+        }}
+      >
         <input
           type="search"
           // During auto-play the engine types into q; mirror it so the typing
           // is visible. Otherwise the box is the source of truth.
           value={autoplay ? q : text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setHighlight(-1);
+          }}
+          onFocus={() => setSearchFocused(true)}
+          onKeyDown={onSearchKeyDown}
+          role="combobox"
+          aria-expanded={dropdownOpen}
+          aria-controls="search-suggest"
           placeholder={
             catalogCount > 0
               ? `Search ${catalogCount.toLocaleString("en-US")} products`
@@ -404,6 +519,66 @@ export function Storefront({
           }
           className="w-full border-b border-neutral-300 pb-3 text-xl placeholder:text-neutral-400 focus:border-accent focus:outline-none"
         />
+        {dropdownOpen && suggestions.length > 0 && (
+          <ul
+            id="search-suggest"
+            role="listbox"
+            className="absolute left-0 right-0 top-full z-40 mt-1 max-h-[70vh] overflow-y-auto border border-neutral-200 bg-white py-1 shadow-[0_4px_16px_rgba(0,0,0,0.08)]"
+          >
+            {suggestions.map((item, i) => {
+              const label =
+                item.kind === "product"
+                  ? item.point.payload.title
+                  : item.value;
+              const highlighted = i === highlight;
+              const first = i === 0 || suggestions[i - 1].kind !== item.kind;
+              return (
+                <Fragment key={item.kind === "product" ? item.point.payload.asin : `${item.kind}-${item.value}`}>
+                  {first && (
+                    <li className="px-3 pb-1 pt-2 text-[11px] uppercase tracking-wider text-neutral-500">
+                      {SUGGEST_SECTION[item.kind]}
+                    </li>
+                  )}
+                  <li role="option" aria-selected={highlighted}>
+                    <button
+                      type="button"
+                      // Keep the input focused through the click so onBlur
+                      // doesn't fire before the selection is handled.
+                      onMouseDown={(e) => e.preventDefault()}
+                      onMouseEnter={() => setHighlight(i)}
+                      onClick={() => selectSuggestion(item)}
+                      className={`flex w-full items-center gap-3 px-3 py-1.5 text-left transition-colors ${
+                        highlighted ? "bg-neutral-100" : "hover:bg-neutral-50"
+                      }`}
+                    >
+                      {item.kind === "product" ? (
+                        <>
+                          {item.point.payload.image_url && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={thumbUrl(item.point.payload.image_url)}
+                              alt=""
+                              loading="lazy"
+                              className="h-9 w-9 shrink-0 bg-white object-contain"
+                            />
+                          )}
+                          <span className="min-w-0 flex-1 truncate text-sm text-neutral-800">{label}</span>
+                          {item.point.payload.price !== undefined && (
+                            <span className="shrink-0 text-sm tabular-nums text-neutral-500">
+                              {item.point.payload.price_estimated ? "~" : ""}${item.point.payload.price.toFixed(2)}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="min-w-0 flex-1 truncate text-sm text-neutral-800">{label}</span>
+                      )}
+                    </button>
+                  </li>
+                </Fragment>
+              );
+            })}
+          </ul>
+        )}
       </div>
 
       <div className="grid grid-cols-[220px_1fr] gap-10 pb-16">
@@ -506,7 +681,6 @@ export function Storefront({
                   href={`/product/${p.payload.asin}?${new URLSearchParams({ persona: personaId, ...(q ? { q } : {}) })}`}
                   nowIso={nowIso}
                   weights={debouncedWeights}
-                  personaFirstName={activePersona.name.split(" ")[0]}
                 />
               ))}
             </div>

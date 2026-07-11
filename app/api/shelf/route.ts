@@ -95,6 +95,7 @@ export async function POST(req: Request) {
       requestJson,
     );
     const seenTitles = new Set<string>();
+    const history = new Set(persona.history_asins);
     const points: ShelfPoint[] = [];
     for (const p of data.result.points) {
       const title = p.payload?.title ?? "";
@@ -103,8 +104,16 @@ export async function POST(req: Request) {
       const dense = Array.isArray(p.vector) ? p.vector : p.vector?.dense;
       const styleMatch =
         dense && dense.length ? Number(cosine(persona.taste, dense).toFixed(3)) : undefined;
+      const asin = p.payload?.asin;
       // Push payload + styleMatch only; the 384-float vector never ships.
-      points.push({ id: p.id, score: p.score, payload: p.payload, styleMatch });
+      // purchasedBefore flags items already in the persona's history.
+      points.push({
+        id: p.id,
+        score: p.score,
+        payload: p.payload,
+        styleMatch,
+        ...(asin && history.has(asin) ? { purchasedBefore: true } : {}),
+      });
       if (points.length === limit) break;
     }
     return Response.json({
