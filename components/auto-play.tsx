@@ -18,7 +18,10 @@ const TYPE_MS = 120; // per-character delay for the search-as-you-type step
 // Absolute navigation: replace the whole URL (used to reset or to open a
 // product page). patch: merge params into the current storefront URL.
 // type: type this text into q, one character per TYPE_MS, then dwell.
-type Step = { caption: string; dwellMs: number } & (
+// spot: the zone to spotlight this step; written as the `spot` URL param so the
+// component that owns the zone renders a pulsing ring. url steps bake spot into
+// their literal; patch/type steps carry it here and the engine merges it.
+type Step = { caption: string; dwellMs: number; spot?: string } & (
   | { url: string }
   | { patch: Record<string, string | null> }
   | { type: string }
@@ -28,27 +31,45 @@ function buildScript(firstHistoryByPersona: Record<string, string>): Step[] {
   const jamesProduct = `/product/${firstHistoryByPersona.james}?autoplay=1&persona=james`;
   return [
     {
-      url: "/?autoplay=1&persona=maya",
-      caption: "Every shelf is one Qdrant request. These results are already personalized for Maya.",
-      dwellMs: 4000,
+      // Absolute reset: clears q, filters, preset, and desk so every cycle
+      // starts on a clean personalized home. spot=profile baked in.
+      url: "/?autoplay=1&persona=maya&spot=profile",
+      caption: "Four personalized rows, four Qdrant requests. Every row is ranked for Maya.",
+      dwellMs: 5000,
     },
     {
       type: "waterproof hiking boots",
+      spot: "search",
       caption: "Hybrid search: dense and sparse retrieval fused server-side, embedded in-cluster.",
       dwellMs: 4500,
     },
     {
-      patch: { brand: "Columbia", pmax: "150" },
+      patch: { dept: "Women", pmax: "150" },
+      spot: "dept",
       caption: "Facet filters run inside the same request, during index traversal.",
       dwellMs: 4500,
     },
     {
-      patch: { desk: "1", preset: "winter-high-margin" },
-      caption: "One campaign flip rewrites the scoring formula. The shelf reorders in a single request.",
+      patch: { preset: "winter-high-margin" },
+      spot: "campaign",
+      caption: "One campaign flip rewrites the scoring formula. The wall reorders in a single request.",
+      dwellMs: 5500,
+    },
+    {
+      patch: {},
+      spot: "desk-button",
+      caption: "Open the Merchandiser Desk to see the formula behind the ranking.",
+      dwellMs: 2200,
+    },
+    {
+      patch: { desk: "1" },
+      spot: "desk-campaigns",
+      caption: "The desk shows the live formula and what the flip changed: cards moved, margin up.",
       dwellMs: 5500,
     },
     {
       patch: { desk: null, persona: "james" },
+      spot: "profile",
       caption: "Same query, different shopper. A vector built from their purchase history joins the query as a third retrieval signal.",
       dwellMs: 5000,
     },
@@ -120,12 +141,14 @@ export function AutoPlay({
       const step = script[i];
       setCaption(step.caption);
 
+      // spot rides on every patch/type navigation; url steps bake it in.
+      const spot = "spot" in step ? step.spot ?? null : null;
       if ("type" in step) {
         // Type into q one character at a time, then dwell, then advance.
         let n = 1;
         const tick = () => {
           if (cancelled) return;
-          patchUrl({ q: step.type.slice(0, n) }, "/");
+          patchUrl({ q: step.type.slice(0, n), spot }, "/");
           if (n < step.type.length) {
             n++;
             schedule(TYPE_MS, tick);
@@ -138,7 +161,7 @@ export function AutoPlay({
         router.replace(step.url, { scroll: false });
         schedule(step.dwellMs, advance);
       } else {
-        patchUrl(step.patch, "/");
+        patchUrl({ ...step.patch, spot }, "/");
         schedule(step.dwellMs, advance);
       }
     };
@@ -164,6 +187,7 @@ export function AutoPlay({
       const next = new URLSearchParams(spRef.current.toString());
       next.delete("autoplay");
       next.delete("desk");
+      next.delete("spot");
       const qs = next.toString();
       router.replace(qs ? `${pathnameRef.current}?${qs}` : pathnameRef.current, { scroll: false });
     };

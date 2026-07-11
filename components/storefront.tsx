@@ -115,6 +115,9 @@ export function Storefront({
   // open/close working, makes a desk-open view shareable, and lets auto-play
   // open the desk with a plain param.
   const deskOpen = sp.get("desk") === "1";
+  // Auto-play spotlight target. Only the auto-play engine writes this param;
+  // manual browsing never sets it, so no ring shows outside the demo.
+  const spot = sp.get("spot");
   const filters = readFilters(sp);
   const filterKey = [
     filters.department,
@@ -151,7 +154,6 @@ export function Storefront({
   // Home mode: no query, no filters, a persona picked. The grid gives way to
   // the four personalized carousels; any typed query or filter click leaves it.
   const filtersActive = Object.values(filters).some((v) => v !== undefined);
-  const homeMode = !q && !filtersActive;
   const [home, setHome] = useState<HomeResponse | null>(null);
   // Shelf Impact readout, recomputed only when a weights/preset change reorders
   // the wall; it persists across query/filter/persona changes until the next
@@ -169,6 +171,8 @@ export function Storefront({
   const initialPreset = PRESETS.find((p) => p.id === (sp.get("preset") ?? "standard")) ?? PRESETS[0];
   const [weights, setWeights] = useState<Weights>(() => resolveWeights(initialPreset.weights));
   const [activePreset, setActivePreset] = useState<string | null>(initialPreset.id);
+  // A non-standard campaign shows the browse wall so its re-rank is visible, even with no query or filter; home's fixed-weight rows can't show the reorder.
+  const homeMode = !q && !filtersActive && activePreset === "standard";
   // Debounce weight changes into the shelf fetch (~150ms) so slider drags don't
   // fire a request per tick.
   const [debouncedWeights, setDebouncedWeights] = useState(weights);
@@ -363,8 +367,12 @@ export function Storefront({
         if (!ac.signal.aborted) setFacets(data);
       })
       .catch(() => {});
+    // showEntry gates the fetch; include it so dismissing the entry overlay
+    // (which leaves filterKey unchanged) re-fires the skipped facet fetch.
+    // showEntry gates the fetch; include it so dismissing the entry overlay
+    // (which leaves filterKey unchanged) re-fires the skipped facet fetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterKey]);
+  }, [filterKey, showEntry]);
 
   // Home sections: one /api/home call per persona while in home mode.
   const homeKey = !showEntry && homeMode ? personaId : null;
@@ -508,23 +516,15 @@ export function Storefront({
         <img src="/brand/qdrant-shopping-lockup.svg" alt="Qdrant Shopping" className="h-10 w-auto" />
         <div className="flex items-center gap-3">
           <button
-            onClick={() => setPersonaOpen(true)}
-            className="flex items-center gap-2 rounded-sm border border-neutral-300 py-1.5 pl-1.5 pr-3 text-sm text-neutral-700 transition-colors hover:border-neutral-400"
-          >
-            {/* Local static CC0 avatar; plain img is enough. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={`/avatars/${activePersona.id}.svg`}
-              alt={activePersona.name}
-              className="h-6 w-6 rounded-full bg-neutral-100"
-            />
-            Shopping as {activePersona.name}
-          </button>
-          <button
             onClick={() => updateParams({ desk: "1" })}
-            className="rounded-sm border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 transition-colors hover:border-neutral-400"
+            className={`flex items-center gap-2 rounded-sm bg-neutral-950 px-3 py-1.5 text-sm text-white transition-colors hover:bg-neutral-800 ${
+              spot === "desk-button" ? "spotlight" : ""
+            }`}
           >
-            Merchandiser
+            {/* Local static white brand mark; plain img is enough. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/qdrant-shopping-mark-white.svg" alt="" className="h-4 w-auto" />
+            Merchandiser Desk
           </button>
           <button
             onClick={() => updateParams({ autoplay: autoplay ? null : "1" })}
@@ -550,6 +550,7 @@ export function Storefront({
         onWeightChange={changeWeight}
         formulaQuery={formulaQuery}
         impact={impact}
+        spotlightCampaigns={spot === "desk-campaigns"}
       />
 
       <PersonaPanel
@@ -594,13 +595,15 @@ export function Storefront({
               ? `Search ${catalogCount.toLocaleString("en-US")} products`
               : "Search products"
           }
-          className="w-full border-b border-neutral-300 pb-3 text-xl placeholder:text-neutral-400 focus:border-accent focus:outline-none"
+          className={`w-full border-b border-neutral-300 pb-3 text-xl placeholder:text-neutral-400 focus:border-accent focus:outline-none ${
+            spot === "search" ? "spotlight" : ""
+          }`}
         />
         {dropdownOpen && suggestions.length > 0 && (
           <ul
             id="search-suggest"
             role="listbox"
-            className="absolute left-0 right-0 top-full z-40 mt-1 max-h-[70vh] overflow-y-auto border border-neutral-200 bg-white py-1 shadow-[0_4px_16px_rgba(0,0,0,0.08)]"
+            className="absolute left-0 right-0 top-full z-40 mt-1 max-h-[70vh] overflow-y-auto border border-neutral-200 bg-white py-1 shadow-lg"
           >
             {suggestions.map((item, i) => {
               const label =
@@ -658,8 +661,51 @@ export function Storefront({
         )}
       </div>
 
-      <div className="grid grid-cols-[220px_1fr] gap-10 pb-16">
-        <FacetRail facets={facets} filters={filters} setFilter={setFilter} />
+      {/* Control strip: profile and campaign, the two knobs that reorder the
+          whole wall, in one slim row. */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md border border-neutral-200 bg-white px-4 py-2 shadow-sm">
+        <button
+          onClick={() => setPersonaOpen(true)}
+          className={`group/persona flex items-center gap-2 rounded-sm px-1 py-0.5 text-sm text-neutral-900 ${
+            spot === "profile" ? "spotlight" : ""
+          }`}
+        >
+          {/* Local static CC0 avatar; plain img is enough. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`/avatars/${activePersona.id}.svg`}
+            alt=""
+            className="h-7 w-7 rounded-full bg-neutral-100"
+          />
+          <span className="font-medium">Shopping as {activePersona.name}</span>
+          <span className="text-[12px] text-neutral-500 underline underline-offset-2 transition-colors group-hover/persona:text-accent">
+            Change
+          </span>
+        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] uppercase tracking-wider text-neutral-500">Campaign</span>
+          {PRESETS.map((preset) => {
+            const active = preset.id === activePreset;
+            return (
+              <button
+                key={preset.id}
+                onClick={() => selectPreset(preset.id)}
+                className={`rounded-full px-3 py-1 text-[12px] transition-colors ${
+                  active
+                    ? "bg-accent text-white"
+                    : "border border-neutral-300 bg-white text-neutral-700 hover:border-neutral-400"
+                } ${spot === "campaign" && active ? "spotlight" : ""}`}
+              >
+                {preset.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="mt-6 grid grid-cols-[220px_1fr] gap-10 pb-16">
+        <FacetRail facets={facets} filters={filters} setFilter={setFilter} spotlightDept={spot === "dept"} />
 
         {/* min-w-0: without it the 1fr column stretches to fit a carousel's
             full content width instead of letting it scroll. */}
@@ -680,13 +726,20 @@ export function Storefront({
                 </span>
               )}
               {facets && (
-                <span className="font-mono text-neutral-400">
+                <span
+                  className="font-mono text-neutral-400"
+                  title="Sidebar counts: one facet call each for department, category group, category, and brand"
+                >
                   + {facets.requestCount} facet requests · {facets.serverTimeMs} ms
                 </span>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-4">
+            <div
+              className={`flex flex-wrap items-center gap-4 rounded-md px-2 py-1 ${
+                spot === "filters" ? "spotlight" : ""
+              }`}
+            >
               <div className="flex items-center gap-2">
                 <span className="text-neutral-500">Price</span>
                 <PriceFilter

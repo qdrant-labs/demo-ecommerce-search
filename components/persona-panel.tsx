@@ -63,7 +63,7 @@ export function PersonaPanel({
       />
       <aside
         aria-label="Shopping as"
-        className={`fixed right-0 top-0 z-50 flex h-full w-[420px] max-w-full flex-col overflow-y-auto bg-white text-neutral-900 shadow-xl transition-transform duration-300 ${
+        className={`fixed right-0 top-0 z-50 flex h-full w-[420px] max-w-full flex-col overflow-y-auto bg-white text-neutral-900 shadow-2xl transition-transform duration-300 ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
       >

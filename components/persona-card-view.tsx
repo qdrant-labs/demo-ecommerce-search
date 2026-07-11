@@ -27,19 +27,23 @@ export function PersonaCardView({
   card,
   selected,
   onSelect,
+  // Entry screen shows cards on a bare white page, so they carry their own
+  // elevation; inside the slide-over the panel's shadow already frames them.
+  elevated = false,
 }: {
   card: PersonaCard;
   selected: boolean;
   onSelect: () => void;
+  elevated?: boolean;
 }) {
   return (
     <button
       onClick={onSelect}
       aria-pressed={selected}
-      className={`w-full border p-4 text-left transition-colors ${
+      className={`w-full border p-4 text-left transition-[border-color,box-shadow] ${
         selected
           ? "border-accent bg-accent/[0.06]"
-          : "border-neutral-200 hover:border-neutral-400"
+          : `border-neutral-200 hover:border-neutral-400${elevated ? " shadow-sm hover:shadow-md" : ""}`
       }`}
     >
       <div className="flex items-center gap-3">

@@ -5,13 +5,13 @@ import type { Weights } from "@/lib/formula";
 import type { Preset, ShelfImpact } from "@/lib/types";
 
 // The sliders, top to bottom. stockGate is a checkbox, not a slider.
-const SLIDERS: { key: keyof Weights; label: string; min: number; max: number; step: number }[] = [
-  { key: "relevance", label: "Relevance", min: 0, max: 2, step: 0.05 },
-  { key: "margin", label: "Margin", min: -1, max: 1, step: 0.05 },
-  { key: "popularity", label: "Popularity", min: -1, max: 1, step: 0.05 },
-  { key: "freshness", label: "Freshness", min: -1, max: 1, step: 0.05 },
-  { key: "cheapness", label: "Cheapness", min: -1, max: 1, step: 0.05 },
-  { key: "rating", label: "Rating", min: -0.2, max: 0.2, step: 0.01 },
+const SLIDERS: { key: keyof Weights; label: string; desc: string; min: number; max: number; step: number }[] = [
+  { key: "relevance", label: "Relevance", desc: "How much the search match itself counts", min: 0, max: 2, step: 0.05 },
+  { key: "margin", label: "Margin", desc: "Push higher-profit items up the ranking", min: -1, max: 1, step: 0.05 },
+  { key: "popularity", label: "Popularity", desc: "Favor items with many reviews", min: -1, max: 1, step: 0.05 },
+  { key: "freshness", label: "Freshness", desc: "Favor recently listed items", min: -1, max: 1, step: 0.05 },
+  { key: "cheapness", label: "Cheapness", desc: "Favor lower-priced items", min: -1, max: 1, step: 0.05 },
+  { key: "rating", label: "Rating", desc: "Favor higher-rated items", min: -0.2, max: 0.2, step: 0.01 },
 ];
 
 const HEADING = "text-[11px] uppercase tracking-wider text-neutral-500";
@@ -76,6 +76,7 @@ export function MerchandiserDesk({
   onWeightChange,
   formulaQuery,
   impact,
+  spotlightCampaigns,
 }: {
   open: boolean;
   onClose: () => void;
@@ -86,6 +87,7 @@ export function MerchandiserDesk({
   onWeightChange: (key: keyof Weights, value: number) => void;
   formulaQuery: unknown;
   impact: ShelfImpact | null;
+  spotlightCampaigns?: boolean;
 }) {
   // Escape closes the desk.
   useEffect(() => {
@@ -109,7 +111,7 @@ export function MerchandiserDesk({
       />
       <aside
         aria-label="Merchandiser desk"
-        className={`fixed right-0 top-0 z-50 flex h-full w-[420px] max-w-full flex-col overflow-y-auto bg-neutral-950 text-neutral-200 transition-transform duration-300 ${
+        className={`fixed right-0 top-0 z-50 flex h-full w-[420px] max-w-full flex-col overflow-y-auto bg-neutral-950 text-neutral-200 shadow-2xl transition-transform duration-300 ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
       >
@@ -128,7 +130,7 @@ export function MerchandiserDesk({
           {/* Campaigns */}
           <section>
             <h3 className={`${HEADING} mb-3`}>Campaigns</h3>
-            <ul className="space-y-1">
+            <ul className={`space-y-1 rounded-md ${spotlightCampaigns ? "spotlight" : ""}`}>
               {presets.map((preset) => {
                 const active = preset.id === activePreset;
                 return (
@@ -199,7 +201,7 @@ export function MerchandiserDesk({
                 const value = weights[s.key];
                 return (
                   <div key={s.key}>
-                    <div className="mb-1 flex items-baseline justify-between text-sm">
+                    <div className="flex items-baseline justify-between text-sm">
                       <label htmlFor={`w-${s.key}`} className="text-neutral-300">
                         {s.label}
                       </label>
@@ -211,6 +213,7 @@ export function MerchandiserDesk({
                         {value.toFixed(2)}
                       </span>
                     </div>
+                    <p className="mb-1.5 text-[11px] leading-tight text-neutral-500">{s.desc}</p>
                     <input
                       id={`w-${s.key}`}
                       type="range"

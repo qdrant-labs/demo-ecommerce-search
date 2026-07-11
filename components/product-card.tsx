@@ -40,7 +40,7 @@ export function ProductCard({
           />
         )}
         {point.purchasedBefore && (
-          <span className="absolute left-2 top-2 bg-white/90 px-2 py-0.5 text-[11px] font-medium text-accent">
+          <span className="absolute left-2 top-2 border border-neutral-300 bg-white/90 px-2 py-0.5 text-[11px] font-medium text-neutral-800">
             Purchased Before
           </span>
         )}
@@ -68,7 +68,7 @@ export function ProductCard({
   );
 
   const className =
-    "group relative block border border-neutral-200 transition-colors hover:border-neutral-400";
+    "group relative block border border-neutral-200 shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-[border-color,box-shadow] hover:border-neutral-400 hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]";
   const style = { viewTransitionName: `p-${p.asin}` };
 
   return href ? (

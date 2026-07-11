@@ -53,3 +53,19 @@ body {
 .formula-flash {
   animation: formula-flash 800ms ease-out;
 }
+
+/* Auto-play spotlight: a pulsing accent ring marks the zone the demo is
+   touching. The box-shadow follows each element's own border radius. */
+@keyframes spot-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px var(--color-accent), 0 0 0 2px transparent;
+  }
+  50% {
+    box-shadow: 0 0 0 2px var(--color-accent),
+      0 0 0 6px color-mix(in srgb, var(--color-accent) 30%, transparent);
+  }
+}
+.spotlight {
+  animation: spot-pulse 1.4s ease-in-out infinite;
+}

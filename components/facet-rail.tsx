@@ -128,10 +128,12 @@ export function FacetRail({
   facets,
   filters,
   setFilter,
+  spotlightDept,
 }: {
   facets: FacetsResponse | null;
   filters: Filters;
   setFilter: SetFilter;
+  spotlightDept?: boolean;
 }) {
   const departments = facets?.department ?? [];
   const groups = facets?.category_group ?? [];
@@ -143,7 +145,7 @@ export function FacetRail({
       {departments.length > 0 && (
         <div className="pb-3">
           <h3 className={`${LABEL} mb-2`}>Department</h3>
-          <div className="flex flex-wrap gap-2">
+          <div className={`flex flex-wrap gap-2 rounded-md ${spotlightDept ? "spotlight" : ""}`}>
             {departments.map((h) => {
               const selected = filters.department === h.value;
               return (

@@ -55,6 +55,7 @@ export function EntryOverlay({
               key={card.id}
               card={card}
               selected={false}
+              elevated
               onSelect={() => onSelect(card.id)}
             />
           ))}
