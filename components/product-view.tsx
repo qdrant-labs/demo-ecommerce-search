@@ -152,7 +152,7 @@ export function ProductView({ asin, personas }: { asin: string; personas: Person
         <>
           <Detail product={product} />
 
-          <p className="mt-10 font-mono text-[13px] text-accent">
+          <p className="mt-6 font-mono text-[13px] text-accent">
             {shelvesData ? `${totalMs} ms · ${totalReqs} Qdrant requests` : "…"}
           </p>
 
@@ -187,64 +187,53 @@ export function ProductView({ asin, personas }: { asin: string; personas: Person
 
 function Detail({ product: p }: { product: ProductPayload }) {
   const outOfStock = p.stock === 0;
+  // Compact meta rows keep the page short: price/rating/stock share one line,
+  // taxonomy and merchandiser facts share a muted second line.
+  const facts = [
+    p.average_rating !== undefined
+      ? `${p.average_rating.toFixed(1)}${p.rating_number !== undefined ? ` (${p.rating_number.toLocaleString()})` : ""}`
+      : null,
+    outOfStock ? "Out of Stock" : `In Stock · ${p.stock ?? 0}`,
+  ].filter(Boolean);
+  const meta = [
+    [p.department, p.category].filter(Boolean).join(" / ") || null,
+    p.margin !== undefined ? `Margin ${(p.margin * 100).toFixed(0)}%` : null,
+    p.listed_at ? `Listed ${new Date(p.listed_at).toLocaleDateString()}` : null,
+  ].filter(Boolean);
+
   return (
-    <div className="mt-4 grid grid-cols-1 gap-10 md:grid-cols-2">
+    <div className="mt-4 grid grid-cols-1 gap-8 md:grid-cols-2">
       {/* Cap the image column so the details don't collapse into a thin strip. */}
-      <div className="flex max-h-[480px] items-center justify-center bg-neutral-100">
+      <div className="flex max-h-[400px] items-center justify-center bg-neutral-100">
         {p.image_url && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={p.image_url} alt={p.title} className="max-h-[480px] w-full object-contain" />
+          <img src={p.image_url} alt={p.title} className="max-h-[400px] w-full object-contain" />
         )}
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-3">
         {p.brand && (
           <p className="text-[11px] uppercase tracking-wider text-neutral-500">{p.brand}</p>
         )}
         <h1 className="text-2xl font-semibold leading-snug">{p.title}</h1>
 
-        {p.price !== undefined && (
-          <p className="text-lg tabular-nums">
-            ${p.price.toFixed(2)}
-            {p.price_estimated && <span className="ml-2 text-sm text-neutral-400">Estimated</span>}
-          </p>
-        )}
-
-        {p.average_rating !== undefined && (
-          <p className="text-sm text-neutral-700">
-            {p.average_rating.toFixed(1)}
-            {p.rating_number !== undefined && (
-              <span className="text-neutral-500"> ({p.rating_number.toLocaleString()})</span>
-            )}
-          </p>
-        )}
-
-        <p className={`text-sm ${outOfStock ? "text-red-700/70" : "text-neutral-700"}`}>
-          {outOfStock ? "Out of Stock" : `In Stock · ${p.stock ?? 0}`}
+        <p className="flex flex-wrap items-baseline gap-x-3 text-sm text-neutral-700">
+          {p.price !== undefined && (
+            <span className="text-lg tabular-nums text-neutral-900">
+              ${p.price.toFixed(2)}
+              {p.price_estimated && <span className="ml-1 text-sm text-neutral-400">Estimated</span>}
+            </span>
+          )}
+          {facts.map((f, i) => (
+            <span key={i} className={f === "Out of Stock" ? "text-red-700/70" : undefined}>
+              {f}
+            </span>
+          ))}
         </p>
 
-        {(p.department || p.category) && (
-          <p className="text-sm text-neutral-500">
-            {[p.department, p.category].filter(Boolean).join(" / ")}
-          </p>
+        {meta.length > 0 && (
+          <p className="text-[13px] text-neutral-500">{meta.join(" · ")}</p>
         )}
-
-        <table className="mt-2 text-[13px] text-neutral-500">
-          <tbody>
-            {p.margin !== undefined && (
-              <tr>
-                <td className="pr-6 uppercase tracking-wider text-[11px]">Margin</td>
-                <td className="tabular-nums">{(p.margin * 100).toFixed(0)}%</td>
-              </tr>
-            )}
-            {p.listed_at && (
-              <tr>
-                <td className="pr-6 uppercase tracking-wider text-[11px]">Listed</td>
-                <td className="tabular-nums">{new Date(p.listed_at).toLocaleDateString()}</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
       </div>
     </div>
   );
@@ -261,7 +250,7 @@ function Shelf({
 }) {
   if (!points.length) return null;
   return (
-    <section className="mt-10">
+    <section className="mt-8">
       <h2 className="mb-4 text-[11px] uppercase tracking-wider text-neutral-500">{title}</h2>
       <Carousel>
         {points.map((point) => (
@@ -277,7 +266,7 @@ function Shelf({
 // Neutral placeholder while a shelf's recommend call is still in flight.
 function ShelfSkeleton() {
   return (
-    <section className="mt-10">
+    <section className="mt-8">
       <div className="mb-4 h-3 w-40 bg-neutral-100" />
       <CarouselSkeleton />
     </section>
