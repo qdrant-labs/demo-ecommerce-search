@@ -24,7 +24,10 @@ export function ProductCard({
 
   const inner = (
     <>
-      <div className="relative aspect-[3/4] overflow-hidden bg-neutral-100">
+      {/* object-contain on white: catalog shots vary in aspect ratio, and
+          cover-cropping zooms into sleeves and hems. Contain shows the whole
+          product, centered; the padding keeps it off the card edges. */}
+      <div className="relative aspect-[3/4] overflow-hidden bg-white p-3">
         {p.image_url && (
           // Amazon CDN resizes via the URL, so plain img + lazy loading is enough.
           // eslint-disable-next-line @next/next/no-img-element
@@ -32,7 +35,7 @@ export function ProductCard({
             src={thumbUrl(p.image_url)}
             alt={p.title}
             loading="lazy"
-            className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] ${outOfStock ? "opacity-40" : ""}`}
+            className={`h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.02] ${outOfStock ? "opacity-40" : ""}`}
           />
         )}
         {outOfStock && (
