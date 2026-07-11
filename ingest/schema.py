@@ -26,6 +26,7 @@ COLLECTION = "products"
 # Payload field -> index type. Filters and formula terms read these.
 PAYLOAD_INDEXES = {
     "category": PayloadSchemaType.KEYWORD,
+    "category_group": PayloadSchemaType.KEYWORD,
     "department": PayloadSchemaType.KEYWORD,
     "brand": PayloadSchemaType.KEYWORD,
     "price": PayloadSchemaType.FLOAT,
