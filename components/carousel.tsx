@@ -60,7 +60,7 @@ export function CarouselSkeleton() {
   return (
     <ul className="flex gap-5 overflow-hidden pb-2">
       {Array.from({ length: 6 }).map((_, i) => (
-        <li key={i} className="w-[200px] shrink-0">
+        <li key={i} className="w-[160px] shrink-0">
           <div className="aspect-[3/4] bg-neutral-100" />
           <div className="mt-2 h-3 w-3/4 bg-neutral-100" />
         </li>

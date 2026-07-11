@@ -513,6 +513,8 @@ export function Storefront({
   return (
     <div className="mx-auto max-w-[1400px] px-6">
       <header className="flex items-center justify-between border-b border-neutral-200 py-5">
+        {/* Local static SVG lockup; next/image adds no value over a plain img. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/qdrant-shopping-lockup.svg" alt="Qdrant Shopping" className="h-10 w-auto" />
         <div className="flex items-center gap-3">
           <button

@@ -100,6 +100,8 @@ export function ProductView({ asin, personas }: { asin: string; personas: Person
     <div className="mx-auto max-w-[1400px] px-6">
       <header className="flex items-center gap-6 border-b border-neutral-200 py-5">
         <Link href="/" className="shrink-0">
+          {/* Local static SVG lockup; next/image adds no value over a plain img. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/qdrant-shopping-lockup.svg" alt="Qdrant Shopping" className="h-10 w-auto" />
         </Link>
         <input
@@ -202,12 +204,12 @@ function Detail({ product: p }: { product: ProductPayload }) {
   ].filter(Boolean);
 
   return (
-    <div className="mt-4 grid grid-cols-1 gap-8 md:grid-cols-2">
+    <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
       {/* Cap the image column so the details don't collapse into a thin strip. */}
-      <div className="flex max-h-[400px] items-center justify-center bg-neutral-100">
+      <div className="flex max-h-[340px] items-center justify-center bg-neutral-100">
         {p.image_url && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={p.image_url} alt={p.title} className="max-h-[400px] w-full object-contain" />
+          <img src={p.image_url} alt={p.title} className="max-h-[340px] w-full object-contain" />
         )}
       </div>
 
@@ -250,11 +252,11 @@ function Shelf({
 }) {
   if (!points.length) return null;
   return (
-    <section className="mt-8">
-      <h2 className="mb-4 text-[11px] uppercase tracking-wider text-neutral-500">{title}</h2>
+    <section className="mt-6">
+      <h2 className="mb-3 text-[11px] uppercase tracking-wider text-neutral-500">{title}</h2>
       <Carousel>
         {points.map((point) => (
-          <li key={point.payload.asin} className="w-[200px] shrink-0 snap-start">
+          <li key={point.payload.asin} className="w-[160px] shrink-0 snap-start">
             <ProductCard point={point} href={productHref(point.payload.asin)} />
           </li>
         ))}
@@ -266,7 +268,7 @@ function Shelf({
 // Neutral placeholder while a shelf's recommend call is still in flight.
 function ShelfSkeleton() {
   return (
-    <section className="mt-8">
+    <section className="mt-6">
       <div className="mb-4 h-3 w-40 bg-neutral-100" />
       <CarouselSkeleton />
     </section>

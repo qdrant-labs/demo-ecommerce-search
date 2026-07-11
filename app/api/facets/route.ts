@@ -20,7 +20,14 @@ function facet(
 }
 
 export async function POST(req: Request) {
-  const { filters } = (await req.json()) as FacetsBody;
+  // An aborted request (auto-play navigating away) can arrive with an empty
+  // body; fall back to global counts instead of throwing.
+  let filters: Filters | undefined;
+  try {
+    ({ filters } = ((await req.json()) as FacetsBody) ?? {});
+  } catch {
+    filters = undefined;
+  }
 
   try {
     // category_group is a fourth parallel facet. Its payload backfill may not

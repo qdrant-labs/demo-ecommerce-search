@@ -13,7 +13,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 // navigations. ESC (or clicking the toggle) strips the param and the loop
 // stops on whatever screen it is on.
 
-const TYPE_MS = 120; // per-character delay for the search-as-you-type step
+const TYPE_MS = 150; // per-character delay for the search-as-you-type step
 
 // Absolute navigation: replace the whole URL (used to reset or to open a
 // product page). patch: merge params into the current storefront URL.
@@ -35,48 +35,48 @@ function buildScript(firstHistoryByPersona: Record<string, string>): Step[] {
       // starts on a clean personalized home. spot=profile baked in.
       url: "/?autoplay=1&persona=maya&spot=profile",
       caption: "Four personalized rows, four Qdrant requests. Every row is ranked for Maya.",
-      dwellMs: 5000,
+      dwellMs: 7000,
     },
     {
       type: "waterproof hiking boots",
       spot: "search",
       caption: "Hybrid search: dense and sparse retrieval fused server-side, embedded in-cluster.",
-      dwellMs: 4500,
+      dwellMs: 6500,
     },
     {
       patch: { dept: "Women", pmax: "150" },
       spot: "dept",
       caption: "Facet filters run inside the same request, during index traversal.",
-      dwellMs: 4500,
+      dwellMs: 6500,
     },
     {
       patch: { preset: "winter-high-margin" },
       spot: "campaign",
       caption: "One campaign flip rewrites the scoring formula. The wall reorders in a single request.",
-      dwellMs: 5500,
+      dwellMs: 8000,
     },
     {
       patch: {},
       spot: "desk-button",
       caption: "Open the Merchandiser Desk to see the formula behind the ranking.",
-      dwellMs: 2200,
+      dwellMs: 3800,
     },
     {
       patch: { desk: "1" },
       spot: "desk-campaigns",
       caption: "The desk shows the live formula and what the flip changed: cards moved, margin up.",
-      dwellMs: 5500,
+      dwellMs: 8000,
     },
     {
       patch: { desk: null, persona: "james" },
       spot: "profile",
       caption: "Same query, different shopper. A vector built from their purchase history joins the query as a third retrieval signal.",
-      dwellMs: 5000,
+      dwellMs: 8000,
     },
     {
       url: jamesProduct,
       caption: "Similar items come from the Recommend API, same engine, no extra service.",
-      dwellMs: 5500,
+      dwellMs: 7500,
     },
   ];
 }

@@ -39,6 +39,8 @@ export function EntryOverlay({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-white text-neutral-900">
       <div className="mx-auto max-w-[1000px] px-6 py-12">
+        {/* Local static SVG lockup; next/image adds no value over a plain img. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/qdrant-shopping-lockup.svg" alt="Qdrant Shopping" className="mx-auto h-12 w-auto" />
 
         <div className="mx-auto mt-10 max-w-[640px] text-center">

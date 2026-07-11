@@ -35,7 +35,15 @@ function cosine(a: number[], b: number[]): number {
 }
 
 export async function POST(req: Request) {
-  const body = (await req.json()) as ShelfBody;
+  let body: ShelfBody;
+  try {
+    body = (await req.json()) as ShelfBody;
+  } catch {
+    // Empty or truncated body: a request aborted mid-flight during auto-play's
+    // rapid navigation still reaches the route with no stream to parse. The
+    // client already moved on, so reject cleanly instead of throwing.
+    return Response.json({ error: "Empty request body" }, { status: 400 });
+  }
 
   const persona = getPersona(body.personaId);
   if (!persona) {
