@@ -209,13 +209,13 @@ export function Storefront({
       for (const [k, v] of Object.entries(patch)) {
         named[PARAM[k as keyof Filters]] = v;
       }
-      // Department and category-group are top-level navigation, not refinements:
-      // changing either clears the search query, both the URL param and the
-      // input's local text. Sub-category, brand, price, rating, and stock keep
-      // the query. setText mirrors q the same way the auto-play branch does, so
-      // the debounce effect sees text === q ("") and doesn't rewrite a stale
-      // value back.
-      if ("department" in patch || "group" in patch) {
+      // Only a category-group change is navigation that resets the search;
+      // department scopes the current query (searching "boots" then clicking
+      // Women means women's boots), and sub-category, brand, price, rating,
+      // and stock refine it. setText mirrors q the same way the auto-play
+      // branch does, so the debounce effect sees text === q ("") and doesn't
+      // rewrite a stale value back.
+      if ("group" in patch && patch.group !== null) {
         named.q = null;
         setText("");
       }
