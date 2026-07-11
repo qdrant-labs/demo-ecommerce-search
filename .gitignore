@@ -188,3 +188,4 @@ cython_debug/
 *.tsbuildinfo
 next-env.d.ts
 .vercel
+.env*

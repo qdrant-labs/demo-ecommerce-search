@@ -1,0 +1,15 @@
+# Keep CLI uploads small: the Next.js build only needs app/, components/, lib/,
+# fixtures/, public/, and the config files. Everything below is local-only or
+# Python ingest/eval tooling the serving build never touches. (Git-integration
+# builds already skip these via .gitignore; this covers `vercel` CLI uploads.)
+data/
+.venv/
+.next/
+node_modules/
+ingest/
+evals/
+*.jsonl
+uv.lock
+pyproject.toml
+tsconfig.tsbuildinfo
+test-results/

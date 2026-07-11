@@ -2,6 +2,8 @@
 
 E-commerce search usually means a stack: a text search engine, a reranker to fuse business signals, and a separate recommender, each a new source of drift between what relevance says and what the business wants on the shelf. This demo collapses that stack into one request to Qdrant, a vector search engine. It is a fashion storefront over 5,781,746 real Amazon products where hybrid retrieval (dense + BM25), the shopper's taste vector, faceted filters, and a live merchandising formula all run server-side in a single [Query API](https://qdrant.tech/documentation/concepts/hybrid-queries/) call. Product pages pull "similar" and "visually similar" shelves from the same engine through the [Recommend API](https://qdrant.tech/documentation/concepts/explore/).
 
+![Qdrant Shopping: search, filter, and re-rank 5.8M products in one request](public/ecommerce-demo.gif)
+
 ## Performance
 
 Each number below is the time Qdrant spends on one request, measured on a two-node Qdrant Cloud cluster over the full 5.78M-product catalog.
