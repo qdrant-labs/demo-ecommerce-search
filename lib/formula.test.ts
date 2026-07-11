@@ -32,7 +32,7 @@ test("default weights produce the expected formula JSON", () => {
 });
 
 test("a preset weight-set substitutes into the fixed shape", () => {
-  // "Winter High-Margin Push"-style preset.
+  // "Margin Boost"-style preset (margin + freshness weighted).
   const formula = buildFormula(
     { relevance: 1, margin: 8, freshness: 3, stockGate: -10 },
     NOW,

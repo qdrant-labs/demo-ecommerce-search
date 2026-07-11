@@ -101,7 +101,6 @@ export function Storefront({
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
-  const key = sp.toString();
 
   const q = sp.get("q") ?? "";
   const personaId = sp.get("persona") ?? personas[0].id;
@@ -184,10 +183,13 @@ export function Storefront({
   // The query object from the last shelf response, shown as live code in the desk.
   const [formulaQuery, setFormulaQuery] = useState<unknown>(null);
 
-  // The param key whose response is currently on screen, including the sent
-  // weights. A shelf is loading while this trails the live key, which drives
-  // the chip's opacity pulse without a setState at the top of the fetch effect.
-  const fetchKey = `${key}::${weightsKey}`;
+  // The key whose response is currently on screen. Built from only the params
+  // the shelf query depends on (text, persona, filters, weights), so opening
+  // the desk, spotlighting a zone, or toggling auto-play never refetches or
+  // re-applies the grid. A shelf is loading while this trails the live key,
+  // which drives the chip's opacity pulse without a setState at the top of the
+  // fetch effect.
+  const fetchKey = `${q}::${personaId}::${filterKey}::${weightsKey}`;
   const [appliedKey, setAppliedKey] = useState<string | null>(null);
   const loading = appliedKey !== fetchKey;
 

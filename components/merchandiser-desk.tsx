@@ -14,7 +14,7 @@ const SLIDERS: { key: keyof Weights; label: string; desc: string; min: number; m
   { key: "rating", label: "Rating", desc: "Favor higher-rated items", min: -0.2, max: 0.2, step: 0.01 },
 ];
 
-const HEADING = "text-[11px] uppercase tracking-wider text-neutral-500";
+const HEADING = "text-[11px] uppercase tracking-wider text-neutral-400";
 
 // Pretty-print the query object the last shelf response actually sent, and
 // flash the lines that changed since the previous formula. Line compare is
@@ -56,11 +56,11 @@ function FormulaCode({ query }: { query: unknown }) {
 function DeltaRow({ label, from, to, rose }: { label: string; from: string; to: string; rose: boolean }) {
   return (
     <div className="flex items-baseline justify-between text-[13px]">
-      <span className="text-neutral-400">{label}</span>
+      <span className="text-neutral-300">{label}</span>
       <span className="font-mono tabular-nums">
-        <span className="text-neutral-500">{from}</span>
-        <span className="text-neutral-600"> → </span>
-        <span className={rose ? "text-accent-bright" : "text-neutral-400"}>{to}</span>
+        <span className="text-neutral-400">{from}</span>
+        <span className="text-neutral-500"> → </span>
+        <span className={rose ? "text-accent-bright" : "text-neutral-300"}>{to}</span>
       </span>
     </div>
   );
@@ -119,7 +119,7 @@ export function MerchandiserDesk({
           <span className="text-sm font-semibold uppercase tracking-[0.2em]">Merchandiser</span>
           <button
             onClick={onClose}
-            className="text-neutral-500 hover:text-neutral-200"
+            className="text-neutral-400 hover:text-neutral-100"
             aria-label="Close merchandiser desk"
           >
             Close
@@ -146,7 +146,7 @@ export function MerchandiserDesk({
                       <span className={`block text-sm ${active ? "font-medium" : ""}`}>
                         {preset.name}
                       </span>
-                      <span className="mt-0.5 block text-[12px] leading-snug text-neutral-500">
+                      <span className="mt-0.5 block text-[12px] leading-snug text-neutral-400">
                         {preset.description}
                       </span>
                     </button>
@@ -168,7 +168,7 @@ export function MerchandiserDesk({
               <h3 className={`${HEADING} mb-3`}>Ranking Impact</h3>
               <div className="space-y-1.5">
                 <div className="flex items-baseline justify-between text-[13px]">
-                  <span className="text-neutral-400">cards moved</span>
+                  <span className="text-neutral-300">cards moved</span>
                   <span className="font-mono tabular-nums text-accent-bright">
                     {impact.moved} of {impact.total}
                   </span>
@@ -207,13 +207,13 @@ export function MerchandiserDesk({
                       </label>
                       <span
                         className={`font-mono text-[12px] ${
-                          value !== 0 ? "text-accent-bright" : "text-neutral-500"
+                          value !== 0 ? "text-accent-bright" : "text-neutral-400"
                         }`}
                       >
                         {value.toFixed(2)}
                       </span>
                     </div>
-                    <p className="mb-1.5 text-[11px] leading-tight text-neutral-500">{s.desc}</p>
+                    <p className="mb-1.5 text-[11px] leading-tight text-neutral-400">{s.desc}</p>
                     <input
                       id={`w-${s.key}`}
                       type="range"
@@ -243,7 +243,7 @@ export function MerchandiserDesk({
           <section>
             <h3 className={`${HEADING} mb-3`}>Formula</h3>
             <FormulaCode query={formulaQuery} />
-            <p className="mt-3 text-[11px] leading-relaxed text-neutral-500">
+            <p className="mt-3 text-[11px] leading-relaxed text-neutral-400">
               Weights are clamped server-side and substituted into one fixed formula. The results
               reorder in a single Qdrant request.
             </p>
