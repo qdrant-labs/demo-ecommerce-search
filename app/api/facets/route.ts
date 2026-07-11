@@ -7,8 +7,12 @@ type FacetsBody = { filters?: Filters };
 type FacetResult = { result: { hits: FacetHit[] }; time: number };
 
 // Each facet excludes its own active selection so its other options stay
-// visible; the rest of the active filter still applies.
-function facet(key: "department" | "category" | "brand", filters?: Filters) {
+// visible; the rest of the active filter still applies. `key` is the payload
+// field; category_group backs the "group" filter.
+function facet(
+  key: "department" | "category_group" | "category" | "brand",
+  filters?: Filters,
+) {
   const request: Schemas["FacetRequest"] = { key, limit: 30 };
   const filter = buildFilter(filters, key);
   if (filter) request.filter = filter;
@@ -19,19 +23,23 @@ export async function POST(req: Request) {
   const { filters } = (await req.json()) as FacetsBody;
 
   try {
-    const [department, category, brand] = await Promise.all([
+    // category_group is a fourth parallel facet. Its payload backfill may not
+    // have landed yet, so its hits can be empty; the rail hides that section.
+    const [department, category_group, category, brand] = await Promise.all([
       facet("department", filters),
+      facet("category_group", filters),
       facet("category", filters),
       facet("brand", filters),
     ]);
     return Response.json({
       department: department.result.hits,
+      category_group: category_group.result.hits,
       category: category.result.hits,
       brand: brand.result.hits,
       serverTimeMs: Number(
-        ((department.time + category.time + brand.time) * 1000).toFixed(1),
+        ((department.time + category_group.time + category.time + brand.time) * 1000).toFixed(1),
       ),
-      requestCount: 3,
+      requestCount: 4,
     });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 502 });

@@ -2,17 +2,20 @@
 
 import type { Weights } from "@/lib/formula";
 
-// A campaign preset: a named weight-set. Presets set weights only; the fixed
-// formula shape and clamping live server-side.
-export type Preset = { id: string; name: string; weights: Partial<Weights> };
+// A campaign preset: a named weight-set with a one-line plain-language
+// description. Presets set weights only; the fixed formula shape and clamping
+// live server-side.
+export type Preset = { id: string; name: string; description: string; weights: Partial<Weights> };
 
 export type Filters = {
   department?: string;
+  group?: string;
   category?: string;
   brand?: string;
   priceMin?: number;
   priceMax?: number;
   ratingMin?: number;
+  inStock?: boolean;
 };
 
 export type ProductPayload = {
@@ -60,10 +63,31 @@ export type ProductResponse = {
 
 export type FacetHit = { value: string; count: number };
 
+// The before/after readout shown in the desk after a weights or preset change
+// reorders the shelf. margin and days are omitted when their delta is below the
+// meaningful threshold.
+export type ShelfImpact = {
+  moved: number;
+  total: number;
+  margin?: { from: number; to: number };
+  days?: { from: number; to: number };
+};
+
 export type FacetsResponse = {
   department: FacetHit[];
+  category_group: FacetHit[];
   category: FacetHit[];
   brand: FacetHit[];
   serverTimeMs: number;
   requestCount: number;
+};
+
+// One persona card for the "Shopping As" slide-over. Built server-side from
+// fixtures + Qdrant payloads; taste vectors never appear here.
+export type PersonaCard = {
+  id: string;
+  name: string;
+  blurb: string;
+  sampleProducts: { asin: string; title: string; image_url: string }[];
+  returnSample: string[];
 };

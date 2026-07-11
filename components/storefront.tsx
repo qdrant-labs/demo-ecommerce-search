@@ -5,35 +5,72 @@ import { flushSync } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { STORE_NAME } from "@/lib/config";
 import { resolveWeights, type Weights } from "@/lib/formula";
-import type { Filters, ShelfPoint, FacetsResponse, Preset } from "@/lib/types";
+import type { Filters, ShelfPoint, FacetsResponse, Preset, ShelfImpact } from "@/lib/types";
 import type { PersonaSummary } from "@/lib/personas";
 import { FacetRail } from "@/components/facet-rail";
 import { ProductCard } from "@/components/product-card";
 import { MerchandiserDesk } from "@/components/merchandiser-desk";
+import { PersonaPanel } from "@/components/persona-panel";
 import presetsJson from "@/fixtures/presets.json";
 
 const PRESETS = presetsJson as Preset[];
 
-// Map Filters keys to their short URL param names.
+// Map Filters keys to their short URL param names. group backs category_group;
+// inStock rides on stock=1.
 const PARAM = {
   department: "dept",
+  group: "group",
   category: "cat",
   brand: "brand",
   priceMin: "pmin",
   priceMax: "pmax",
   ratingMin: "rmin",
+  inStock: "stock",
 } as const;
 
 function readFilters(sp: URLSearchParams): Filters {
   const num = (v: string | null) => (v === null || v === "" ? undefined : Number(v));
   return {
     department: sp.get("dept") ?? undefined,
+    group: sp.get("group") ?? undefined,
     category: sp.get("cat") ?? undefined,
     brand: sp.get("brand") ?? undefined,
     priceMin: num(sp.get("pmin")),
     priceMax: num(sp.get("pmax")),
     ratingMin: num(sp.get("rmin")),
+    inStock: sp.get("stock") === "1" ? true : undefined,
   };
+}
+
+function initials(name: string): string {
+  return name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+}
+
+// Days between a listed_at ISO string and now, for the Shelf Impact readout.
+function daysListed(listedAt: string | undefined, nowIso: string): number {
+  if (!listedAt) return 0;
+  return (Date.parse(nowIso) - Date.parse(listedAt)) / 86_400_000;
+}
+
+// Compare the shelf before and after a scoring change: how many cards moved,
+// and how the average margin and freshness shifted. margin/days are dropped
+// when their delta is too small to be worth showing.
+function computeImpact(prev: ShelfPoint[], next: ShelfPoint[], nowIso: string): ShelfImpact {
+  const prevIndex = new Map(prev.map((p, i) => [p.payload.asin, i]));
+  let moved = 0;
+  next.forEach((p, i) => {
+    if (prevIndex.get(p.payload.asin) !== i) moved++;
+  });
+  const avg = (arr: ShelfPoint[], f: (p: ShelfPoint) => number) =>
+    arr.length ? arr.reduce((s, p) => s + f(p), 0) / arr.length : 0;
+  const marginFrom = avg(prev, (p) => p.payload.margin_norm ?? 0);
+  const marginTo = avg(next, (p) => p.payload.margin_norm ?? 0);
+  const daysFrom = avg(prev, (p) => daysListed(p.payload.listed_at, nowIso));
+  const daysTo = avg(next, (p) => daysListed(p.payload.listed_at, nowIso));
+  const impact: ShelfImpact = { moved, total: next.length };
+  if (Math.abs(marginTo - marginFrom) >= 0.02) impact.margin = { from: marginFrom, to: marginTo };
+  if (Math.abs(daysTo - daysFrom) >= 10) impact.days = { from: daysFrom, to: daysTo };
+  return impact;
 }
 
 export function Storefront({
@@ -50,6 +87,7 @@ export function Storefront({
 
   const q = sp.get("q") ?? "";
   const personaId = sp.get("persona") ?? personas[0].id;
+  const activePersona = personas.find((p) => p.id === personaId) ?? personas[0];
   const autoplay = sp.get("autoplay") === "1";
   // desk=1 opens the merchandiser desk. Deriving it from the URL keeps manual
   // open/close working, makes a desk-open view shareable, and lets auto-play
@@ -58,11 +96,13 @@ export function Storefront({
   const filters = readFilters(sp);
   const filterKey = [
     filters.department,
+    filters.group,
     filters.category,
     filters.brand,
     filters.priceMin,
     filters.priceMax,
     filters.ratingMin,
+    filters.inStock,
   ].join("|");
 
   const [points, setPoints] = useState<ShelfPoint[]>([]);
@@ -70,6 +110,15 @@ export function Storefront({
   const [nowIso, setNowIso] = useState<string>("");
   const [facets, setFacets] = useState<FacetsResponse | null>(null);
   const [text, setText] = useState(q);
+  const [personaOpen, setPersonaOpen] = useState(false);
+  // Shelf Impact readout, recomputed only when a weights/preset change reorders
+  // the wall; it persists across query/filter/persona changes until the next
+  // scoring change.
+  const [impact, setImpact] = useState<ShelfImpact | null>(null);
+  // The points currently on screen and the weights that scored them, read in
+  // the fetch closure to detect a scoring change and diff against.
+  const displayedPoints = useRef<ShelfPoint[]>([]);
+  const appliedWeightsKey = useRef<string | null>(null);
 
   // Merchandiser desk state: weights and the active preset live here and flow
   // into the shelf fetch. The active preset id round-trips through the URL;
@@ -193,7 +242,19 @@ export function Storefront({
         if (ac.signal.aborted) return;
         setFormulaQuery(data.requestJson?.query ?? null);
         const apply = () => {
-          setPoints(data.points ?? []);
+          const prev = displayedPoints.current;
+          const nextPoints = data.points ?? [];
+          // A scoring change is a weights/preset flip: the weights key moved.
+          // Query/filter/persona changes leave it untouched, so they don't
+          // trigger the impact diff.
+          const scoringChanged =
+            appliedWeightsKey.current !== null && appliedWeightsKey.current !== weightsKey;
+          if (scoringChanged && prev.length && nextPoints.length) {
+            setImpact(computeImpact(prev, nextPoints, data.nowIso ?? nowIso));
+          }
+          appliedWeightsKey.current = weightsKey;
+          displayedPoints.current = nextPoints;
+          setPoints(nextPoints);
           setServerTimeMs(data.serverTimeMs ?? null);
           setNowIso(data.nowIso ?? "");
           setAppliedKey(fetchKey);
@@ -230,26 +291,52 @@ export function Storefront({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterKey]);
 
+  // Active pre-filter chips: one removable chip per applied filter, so the
+  // current filter state is always visible above the wall.
+  const chips: { label: string; onRemove: () => void }[] = [];
+  if (filters.department) chips.push({ label: filters.department, onRemove: () => setFilter({ department: null }) });
+  if (filters.group) chips.push({ label: filters.group, onRemove: () => setFilter({ group: null }) });
+  if (filters.category) chips.push({ label: filters.category, onRemove: () => setFilter({ category: null }) });
+  if (filters.brand) chips.push({ label: filters.brand, onRemove: () => setFilter({ brand: null }) });
+  if (filters.priceMin !== undefined || filters.priceMax !== undefined) {
+    chips.push({
+      label: `$${filters.priceMin ?? 0}–${filters.priceMax ?? "∞"}`,
+      onRemove: () => setFilter({ priceMin: null, priceMax: null }),
+    });
+  }
+  if (filters.ratingMin !== undefined) {
+    chips.push({ label: `${filters.ratingMin}+ Rating`, onRemove: () => setFilter({ ratingMin: null }) });
+  }
+  if (filters.inStock) chips.push({ label: "In Stock", onRemove: () => setFilter({ inStock: null }) });
+  const clearAll = () =>
+    setFilter({
+      department: null,
+      group: null,
+      category: null,
+      brand: null,
+      priceMin: null,
+      priceMax: null,
+      ratingMin: null,
+      inStock: null,
+    });
+
   return (
     <div className="mx-auto max-w-[1400px] px-6">
       <header className="flex items-center justify-between border-b border-neutral-200 py-5">
         <span className="text-2xl font-semibold tracking-[0.2em]">{STORE_NAME}</span>
         <div className="flex items-center gap-3">
-          <select
-            aria-label="Shopper persona"
-            value={personaId}
-            onChange={(e) => updateParams({ persona: e.target.value })}
-            className="rounded-sm border border-neutral-300 bg-white px-3 py-1.5 text-sm focus:border-accent focus:outline-none"
+          <button
+            onClick={() => setPersonaOpen(true)}
+            className="flex items-center gap-2 rounded-sm border border-neutral-300 py-1.5 pl-1.5 pr-3 text-sm text-neutral-700 transition-colors hover:border-neutral-400"
           >
-            {personas.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name} · {p.blurb}
-              </option>
-            ))}
-          </select>
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-[10px] font-medium text-white">
+              {initials(activePersona.name)}
+            </span>
+            Shopping as {activePersona.name}
+          </button>
           <button
             onClick={() => updateParams({ desk: "1" })}
-            className="rounded-sm border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 hover:border-neutral-400"
+            className="rounded-sm border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 transition-colors hover:border-neutral-400"
           >
             Merchandiser
           </button>
@@ -276,6 +363,18 @@ export function Storefront({
         onSelectPreset={selectPreset}
         onWeightChange={changeWeight}
         formulaQuery={formulaQuery}
+        impact={impact}
+      />
+
+      <PersonaPanel
+        open={personaOpen}
+        onClose={() => setPersonaOpen(false)}
+        activeId={personaId}
+        personas={personas}
+        onSelect={(id) => {
+          updateParams({ persona: id });
+          setPersonaOpen(false);
+        }}
       />
 
       <div className="py-6">
@@ -310,6 +409,30 @@ export function Storefront({
               </span>
             )}
           </div>
+
+          {chips.length > 0 && (
+            <div className="mb-5 flex flex-wrap items-center gap-2">
+              {chips.map((chip) => (
+                <button
+                  key={chip.label}
+                  onClick={chip.onRemove}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-neutral-50 py-1 pl-3 pr-2 text-[12px] text-neutral-700 transition-colors hover:border-neutral-400"
+                >
+                  {chip.label}
+                  <span aria-hidden className="text-neutral-400">
+                    ×
+                  </span>
+                  <span className="sr-only">Remove filter</span>
+                </button>
+              ))}
+              <button
+                onClick={clearAll}
+                className="text-[12px] text-neutral-500 underline-offset-2 transition-colors hover:text-accent hover:underline"
+              >
+                Clear All
+              </button>
+            </div>
+          )}
 
           {points.length === 0 && !loading ? (
             <p className="py-24 text-center text-neutral-500">No results</p>

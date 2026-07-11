@@ -32,7 +32,7 @@ export function ProductCard({
             src={thumbUrl(p.image_url)}
             alt={p.title}
             loading="lazy"
-            className={`h-full w-full object-cover ${outOfStock ? "opacity-40" : ""}`}
+            className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] ${outOfStock ? "opacity-40" : ""}`}
           />
         )}
         {outOfStock && (
@@ -42,7 +42,7 @@ export function ProductCard({
         )}
       </div>
 
-      <div className="mt-2 space-y-0.5">
+      <div className="mt-2 space-y-0.5 px-2 pb-2">
         {p.brand && (
           <p className="text-[11px] uppercase tracking-wider text-neutral-500">{p.brand}</p>
         )}
@@ -58,7 +58,8 @@ export function ProductCard({
     </>
   );
 
-  const className = "group relative block";
+  const className =
+    "group relative block border border-neutral-200 transition-colors hover:border-neutral-400";
   const style = { viewTransitionName: `p-${p.asin}` };
 
   return href ? (

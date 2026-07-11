@@ -86,14 +86,26 @@ def main() -> None:
 
     out = []
     for persona in PERSONAS:
-        history = client.query_points(
+        # Over-fetch, then keep distinct titles only: the catalog lists
+        # color/size variants as separate items, and a history of 12 copies of
+        # one product makes a degenerate taste vector.
+        candidates = client.query_points(
             COLLECTION,
             query=Document(text=persona["buys"], model=DENSE_MODEL),
             using="dense",
             query_filter=reviewed,
-            limit=HISTORY_SIZE,
+            limit=HISTORY_SIZE * 6,
             with_payload=["asin", "title"],
         ).points
+        seen_titles: set[str] = set()
+        history = []
+        for p in candidates:
+            if p.payload["title"] in seen_titles:
+                continue
+            seen_titles.add(p.payload["title"])
+            history.append(p)
+            if len(history) == HISTORY_SIZE:
+                break
         returns = client.query_points(
             COLLECTION,
             query=Document(text=persona["returns"], model=DENSE_MODEL),

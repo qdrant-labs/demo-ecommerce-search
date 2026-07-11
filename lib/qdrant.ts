@@ -7,11 +7,12 @@ import type { Filters } from "./types";
 // the active selection.
 export function buildFilter(
   f: Filters | undefined,
-  omit?: "department" | "category" | "brand",
+  omit?: "department" | "category_group" | "category" | "brand",
 ): Schemas["Filter"] | undefined {
   if (!f) return undefined;
   const must: Schemas["Condition"][] = [];
   if (f.department && omit !== "department") must.push({ key: "department", match: { value: f.department } });
+  if (f.group && omit !== "category_group") must.push({ key: "category_group", match: { value: f.group } });
   if (f.category && omit !== "category") must.push({ key: "category", match: { value: f.category } });
   if (f.brand && omit !== "brand") must.push({ key: "brand", match: { value: f.brand } });
   if (f.priceMin !== undefined || f.priceMax !== undefined) {
@@ -19,6 +20,10 @@ export function buildFilter(
   }
   if (f.ratingMin !== undefined) {
     must.push({ key: "average_rating", range: { gte: f.ratingMin } });
+  }
+  // In Stock Only: stock strictly above zero.
+  if (f.inStock) {
+    must.push({ key: "stock", range: { gt: 0 } });
   }
   return must.length ? { must } : undefined;
 }

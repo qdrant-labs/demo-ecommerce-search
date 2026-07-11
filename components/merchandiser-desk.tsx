@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Weights } from "@/lib/formula";
-import type { Preset } from "@/lib/types";
+import type { Preset, ShelfImpact } from "@/lib/types";
 
 // The sliders, top to bottom. stockGate is a checkbox, not a slider.
 const SLIDERS: { key: keyof Weights; label: string; min: number; max: number; step: number }[] = [
@@ -51,6 +51,21 @@ function FormulaCode({ query }: { query: unknown }) {
   );
 }
 
+// One "from → to" row in the Shelf Impact block. The new value shows in accent
+// when it rose, muted otherwise.
+function DeltaRow({ label, from, to, rose }: { label: string; from: string; to: string; rose: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between text-[13px]">
+      <span className="text-neutral-400">{label}</span>
+      <span className="font-mono tabular-nums">
+        <span className="text-neutral-500">{from}</span>
+        <span className="text-neutral-600"> → </span>
+        <span className={rose ? "text-accent-bright" : "text-neutral-400"}>{to}</span>
+      </span>
+    </div>
+  );
+}
+
 export function MerchandiserDesk({
   open,
   onClose,
@@ -60,6 +75,7 @@ export function MerchandiserDesk({
   onSelectPreset,
   onWeightChange,
   formulaQuery,
+  impact,
 }: {
   open: boolean;
   onClose: () => void;
@@ -69,6 +85,7 @@ export function MerchandiserDesk({
   onSelectPreset: (id: string) => void;
   onWeightChange: (key: keyof Weights, value: number) => void;
   formulaQuery: unknown;
+  impact: ShelfImpact | null;
 }) {
   // Escape closes the desk.
   useEffect(() => {
@@ -118,13 +135,18 @@ export function MerchandiserDesk({
                   <li key={preset.id}>
                     <button
                       onClick={() => onSelectPreset(preset.id)}
-                      className={`w-full border-l-2 py-1.5 pl-3 text-left text-sm transition-colors ${
+                      className={`w-full border-l-2 py-1.5 pl-3 text-left transition-colors ${
                         active
-                          ? "border-accent-bright font-medium text-accent-bright"
+                          ? "border-accent-bright text-accent-bright"
                           : "border-transparent text-neutral-300 hover:text-neutral-100"
                       }`}
                     >
-                      {preset.name}
+                      <span className={`block text-sm ${active ? "font-medium" : ""}`}>
+                        {preset.name}
+                      </span>
+                      <span className="mt-0.5 block text-[12px] leading-snug text-neutral-500">
+                        {preset.description}
+                      </span>
                     </button>
                   </li>
                 );
@@ -136,6 +158,38 @@ export function MerchandiserDesk({
               )}
             </ul>
           </section>
+
+          {/* Shelf Impact: proof the formula change reordered the wall. Stays
+              until the next weights/preset change. */}
+          {impact && (
+            <section>
+              <h3 className={`${HEADING} mb-3`}>Shelf Impact</h3>
+              <div className="space-y-1.5">
+                <div className="flex items-baseline justify-between text-[13px]">
+                  <span className="text-neutral-400">cards moved</span>
+                  <span className="font-mono tabular-nums text-accent-bright">
+                    {impact.moved} of {impact.total}
+                  </span>
+                </div>
+                {impact.margin && (
+                  <DeltaRow
+                    label="avg margin"
+                    from={impact.margin.from.toFixed(2)}
+                    to={impact.margin.to.toFixed(2)}
+                    rose={impact.margin.to > impact.margin.from}
+                  />
+                )}
+                {impact.days && (
+                  <DeltaRow
+                    label="avg days listed"
+                    from={String(Math.round(impact.days.from))}
+                    to={String(Math.round(impact.days.to))}
+                    rose={impact.days.to > impact.days.from}
+                  />
+                )}
+              </div>
+            </section>
+          )}
 
           {/* Weights */}
           <section>

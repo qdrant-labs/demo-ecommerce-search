@@ -23,6 +23,15 @@ body {
   accent-color: var(--color-accent-bright);
 }
 
+/* Facet rail disclosure: hide the native marker, turn the "+" into an "x" when
+   the section is open. */
+.section > summary::-webkit-details-marker {
+  display: none;
+}
+.section[open] .chevron {
+  transform: rotate(45deg);
+}
+
 /* Formula code diff: changed lines flash an accent tint that fades out. */
 @keyframes formula-flash {
   from {

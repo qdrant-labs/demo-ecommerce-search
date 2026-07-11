@@ -5,7 +5,7 @@ import { buildFormula, resolveWeights, DEFAULT_WEIGHTS } from "./formula.ts";
 
 const NOW = "2026-07-09T00:00:00Z";
 
-type Preset = { id: string; name: string; weights: Record<string, number> };
+type Preset = { id: string; name: string; description: string; weights: Record<string, number> };
 const presets = JSON.parse(
   readFileSync(new URL("../fixtures/presets.json", import.meta.url), "utf8"),
 ) as Preset[];
@@ -16,6 +16,13 @@ test("every shipped preset resolves and builds without throwing", () => {
   for (const preset of presets) {
     assert.doesNotThrow(() => resolveWeights(preset.weights), `preset ${preset.id}`);
     assert.doesNotThrow(() => buildFormula(preset.weights, NOW), `preset ${preset.id}`);
+  }
+});
+
+test("every preset has a nonempty description", () => {
+  for (const preset of presets) {
+    assert.equal(typeof preset.description, "string", `preset ${preset.id}`);
+    assert.ok(preset.description.trim().length > 0, `preset ${preset.id} description is empty`);
   }
 });
 
