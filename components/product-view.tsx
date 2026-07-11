@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { STORE_NAME } from "@/lib/config";
 import { productCache } from "@/lib/product-cache";
 import type { PersonaSummary } from "@/lib/personas";
 import type { ProductOnlyResponse, ProductPayload, ShelfPoint, ShelvesResponse } from "@/lib/types";
@@ -100,8 +99,8 @@ export function ProductView({ asin, personas }: { asin: string; personas: Person
   return (
     <div className="mx-auto max-w-[1400px] px-6">
       <header className="flex items-center gap-6 border-b border-neutral-200 py-5">
-        <Link href="/" className="shrink-0 text-2xl font-semibold tracking-[0.2em]">
-          {STORE_NAME}
+        <Link href="/" className="shrink-0">
+          <img src="/brand/qdrant-shopping-lockup.svg" alt="Qdrant Shopping" className="h-10 w-auto" />
         </Link>
         <input
           type="search"

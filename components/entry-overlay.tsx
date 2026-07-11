@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { STORE_NAME } from "@/lib/config";
 import { PersonaCardView } from "@/components/persona-card-view";
 import type { PersonaCard } from "@/lib/types";
 import type { PersonaSummary } from "@/lib/personas";
@@ -40,7 +39,7 @@ export function EntryOverlay({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-white text-neutral-900">
       <div className="mx-auto max-w-[1000px] px-6 py-12">
-        <p className="text-center text-2xl font-semibold tracking-[0.2em]">{STORE_NAME}</p>
+        <img src="/brand/qdrant-shopping-lockup.svg" alt="Qdrant Shopping" className="mx-auto h-12 w-auto" />
 
         <div className="mx-auto mt-10 max-w-[640px] text-center">
           <h1 className="text-3xl font-semibold leading-tight">Choose Who You Shop As</h1>

@@ -3,7 +3,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { STORE_NAME } from "@/lib/config";
 import { resolveWeights, type Weights } from "@/lib/formula";
 import { thumbUrl } from "@/lib/image";
 import { productCache } from "@/lib/product-cache";
@@ -506,7 +505,7 @@ export function Storefront({
   return (
     <div className="mx-auto max-w-[1400px] px-6">
       <header className="flex items-center justify-between border-b border-neutral-200 py-5">
-        <span className="text-2xl font-semibold tracking-[0.2em]">{STORE_NAME}</span>
+        <img src="/brand/qdrant-shopping-lockup.svg" alt="Qdrant Shopping" className="h-10 w-auto" />
         <div className="flex items-center gap-3">
           <button
             onClick={() => setPersonaOpen(true)}

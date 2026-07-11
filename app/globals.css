@@ -2,10 +2,10 @@
 
 @theme inline {
   --font-sans: var(--font-inter);
-  /* The one accent color: a deep forest green, used sparingly. */
-  --color-accent: #1b4332;
+  /* The one accent color: Qdrant crimson, used sparingly. */
+  --color-accent: #DC244C;
   /* Lighter shade of the same green, readable on the dark merchandiser desk. */
-  --color-accent-bright: #52b788;
+  --color-accent-bright: #F0567A;
 }
 
 body {

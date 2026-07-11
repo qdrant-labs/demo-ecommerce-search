@@ -1,4 +1,4 @@
-# Meridian: E-Commerce Search on One Vector Search Engine
+# Qdrant Shopping: E-Commerce Search on One Vector Search Engine
 
 E-commerce search usually means a stack: a text search engine, a reranker service to fuse business signals, a recommender system, and glue code to keep them consistent. Every added system is another source of drift between what relevance says and what the business wants on the shelf.
 

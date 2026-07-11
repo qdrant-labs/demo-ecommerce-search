@@ -1,5 +1,5 @@
 // The on-screen store wordmark. Single config constant per the publish rules.
-export const STORE_NAME = "MERIDIAN";
+export const STORE_NAME = "Qdrant Shopping";
 
 // Weighted RRF for the three hybrid branches: dense text, bm25 text, taste.
 export const RRF_WEIGHTS = [1.0, 1.0, 0.6];
