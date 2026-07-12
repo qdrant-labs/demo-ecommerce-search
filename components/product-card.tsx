@@ -58,7 +58,7 @@ export function ProductCard({
         <p className="line-clamp-2 text-sm leading-snug">{p.title}</p>
         {p.price !== undefined && (
           <p className="text-sm tabular-nums text-neutral-900">
-            {p.price_estimated ? "~" : ""}${p.price.toFixed(2)}
+            ${p.price.toFixed(2)}
           </p>
         )}
       </div>

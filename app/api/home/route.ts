@@ -91,7 +91,7 @@ export async function GET(req: Request) {
       { key: "buy-again", title: "Buy Again", points: dedupe(historyPoints, HISTORY_CAP, true) },
       { key: "picked", title: "Picked for You", points: dedupe(picked.result.points, SECTION_CAP) },
       { key: "new-in", title: "New In", points: dedupe(newIn.result.points, SECTION_CAP) },
-      { key: "deals", title: "Deals", points: dedupe(deals.result.points, SECTION_CAP) },
+      { key: "deals", title: "Budget Picks", points: dedupe(deals.result.points, SECTION_CAP) },
     ];
 
     const serverTimeMs = Number(

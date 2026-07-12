@@ -649,7 +649,7 @@ export function Storefront({
                           <span className="min-w-0 flex-1 truncate text-sm text-neutral-800">{label}</span>
                           {item.point.payload.price !== undefined && (
                             <span className="shrink-0 text-sm tabular-nums text-neutral-500">
-                              {item.point.payload.price_estimated ? "~" : ""}${item.point.payload.price.toFixed(2)}
+                              ${item.point.payload.price.toFixed(2)}
                             </span>
                           )}
                         </>

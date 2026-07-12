@@ -223,7 +223,6 @@ function Detail({ product: p }: { product: ProductPayload }) {
           {p.price !== undefined && (
             <span className="text-lg tabular-nums text-neutral-900">
               ${p.price.toFixed(2)}
-              {p.price_estimated && <span className="ml-1 text-sm text-neutral-400">Estimated</span>}
             </span>
           )}
           {facts.map((f, i) => (
