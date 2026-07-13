@@ -8,6 +8,7 @@ import {
   RRF_WEIGHTS,
   PREFETCH_LIMIT,
   FUSION_LIMIT,
+  TASTE_RERANK_WEIGHT,
 } from "@/lib/config";
 import type { Filters, ShelfPoint } from "@/lib/types";
 
@@ -65,13 +66,14 @@ export async function POST(req: Request) {
   const filter = buildFilter(body.filters);
 
   // Empty query: the landing wall is the taste vector alone (no text branches,
-  // no RRF). With a query: fuse dense text, bm25 text, and taste via weighted RRF.
+  // no RRF). With a query: fuse dense text and bm25 via RRF. Taste is not a
+  // retrieval branch here, so the candidate set honors the query as typed;
+  // taste personalizes the order afterwards (see the re-rank below).
   const prefetch: Schemas["Prefetch"] = q
     ? {
         prefetch: [
           { query: { text: q, model: DENSE_MODEL }, using: "dense", limit: PREFETCH_LIMIT },
           { query: { text: q, model: SPARSE_MODEL }, using: "bm25", limit: PREFETCH_LIMIT },
-          { query: persona.taste, using: "dense", limit: PREFETCH_LIMIT },
         ],
         query: { rrf: { weights: RRF_WEIGHTS } },
         limit: FUSION_LIMIT,
@@ -91,8 +93,9 @@ export async function POST(req: Request) {
     // larger limit costs nothing extra.
     limit: limit * 2,
     with_payload: true,
-    // Dense vector comes back only so we can score the persona style-match
-    // server-side; it is stripped before the response (see below).
+    // Dense vector comes back only so we can compute the persona style-match
+    // server-side; it drives the personalized re-rank below and shows in the
+    // hover breakdown. The vector is stripped before the response.
     with_vector: ["dense"],
   };
 
@@ -123,6 +126,21 @@ export async function POST(req: Request) {
         ...(asin && history.has(asin) ? { purchasedBefore: true } : {}),
       });
       if (points.length === limit) break;
+    }
+    // Personalized re-rank, text queries only (the no-query wall is already
+    // taste-ranked). Blend each item's formula rank with its style-match rank:
+    // taste reorders the on-query set, it never changes which items qualify.
+    if (q) {
+      const formulaRank = new Map(points.map((p, i) => [p.id, i]));
+      const tasteRank = new Map(
+        [...points]
+          .sort((a, b) => (b.styleMatch ?? -1) - (a.styleMatch ?? -1))
+          .map((p, i) => [p.id, i]),
+      );
+      const blended = (p: ShelfPoint) =>
+        (1 - TASTE_RERANK_WEIGHT) * (formulaRank.get(p.id) ?? 0) +
+        TASTE_RERANK_WEIGHT * (tasteRank.get(p.id) ?? 0);
+      points.sort((a, b) => blended(a) - blended(b));
     }
     return Response.json({
       points,

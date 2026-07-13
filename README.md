@@ -8,9 +8,10 @@ A single [Query API](https://qdrant.tech/documentation/concepts/hybrid-queries/)
 
 - Dense semantic search
 - BM25 keyword search
-- A shopper taste vector
 - Faceted filters
 - Merchandising rules for margin, popularity, freshness, and stock
+
+Personalization respects the query: on a text search, the shopper's taste vector reorders the results without changing which items match, so searching "jeans" returns only jeans, in the shopper's style order. With no search text, the taste vector ranks the landing wall outright, and the same persona history drives the recommendation shelves.
 
 Product pages reuse the same engine for "similar" and "visually similar" shelves through the [Recommend API](https://qdrant.tech/documentation/concepts/explore/).
 
@@ -20,21 +21,22 @@ Product pages reuse the same engine for "similar" and "visually similar" shelves
 
 Each shelf is one Query API request with three stages:
 
-1. **Prefetch** three branches in parallel (dense semantic, BM25 keyword, and the shopper's taste vector), each returning its 200 best candidates.
-2. **Fuse** the branches with weighted reciprocal rank fusion into one ranked list.
+1. **Prefetch** two branches in parallel (dense semantic and BM25 keyword), each returning its 200 best candidates.
+2. **Fuse** the branches with reciprocal rank fusion into one ranked list.
 3. **Re-score** that list with a merchandising formula.
 
-Filters ride on the top-level request, so Qdrant applies them *inside* each branch during index traversal, and a filtered search for a rare brand still returns a full ranked page. With no search text, the taste vector is the only branch, so the landing page is personalized before the shopper types.
+The route then personalizes the order: each result's style match (cosine between the shopper's taste vector and the item's dense vector) blends into the final rank. Taste reorders the results; it never adds items the query did not retrieve. With no search text, the shopper's taste vector is the only prefetch, so the landing page is personalized before the shopper types.
+
+Filters ride on the top-level request, so Qdrant applies them *inside* each branch during index traversal, and a filtered search for a rare brand still returns a full ranked page.
 
 ```jsonc
 {
   "prefetch": {
     "prefetch": [
       { "query": { "text": "<query>", "model": "sentence-transformers/all-minilm-l6-v2" }, "using": "dense", "limit": 200 },
-      { "query": { "text": "<query>", "model": "qdrant/bm25" }, "using": "bm25", "limit": 200 },
-      { "query": "<taste vector>", "using": "dense", "limit": 200 }
+      { "query": { "text": "<query>", "model": "qdrant/bm25" }, "using": "bm25", "limit": 200 }
     ],
-    "query": { "rrf": { "weights": [1.0, 1.0, 0.45] } },
+    "query": { "rrf": { "weights": [1.0, 1.0] } },
     "limit": 100
   },
   "query": {
@@ -56,6 +58,8 @@ Filters ride on the top-level request, so Qdrant applies them *inside* each bran
 }
 ```
 
+This is the text-search request. With an empty query, the taste vector replaces the prefetch branches and ranks the wall alone.
+
 The [merchandising formula](https://qdrant.tech/documentation/concepts/hybrid-queries/#score-boosting) keeps one fixed shape; presets and sliders change only the weights, which the server clamps to `[-10, 10]`. Merchandisers re-rank without touching retrieval.
 
 ## How It's Built
@@ -68,7 +72,7 @@ The catalog is one collection with three vectors per product:
 
 Vectors are stored with int8 scalar [quantization](https://qdrant.tech/documentation/guides/quantization/) in RAM and float32 originals on disk. The full catalog serves from one shard on a single node using about 1.9 GB of RAM. Query text is embedded in-cluster through [Cloud Inference](https://qdrant.tech/documentation/inference/cloud-inference/), so the serving app never runs an embedding model.
 
-The six shopper personas ship as a static fixture. Each persona's taste vector is the normalized mean of the dense vectors of their purchase history, so personalization is one more prefetch branch, in the same vector space as the catalog.
+The six shopper personas ship as a static fixture. Each persona's taste vector is the normalized mean of the dense vectors of their purchase history, so it lives in the same vector space as the catalog: it queries the landing wall directly and scores the style match that reorders search results.
 
 The data is [Amazon Reviews 2023](https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023) metadata for Clothing, Shoes & Jewelry, filtered to items with a title and image across the Women, Men, Girls, Boys, and Baby departments. Images hotlink from the Amazon CDN and resize through the URL. Margin, stock, and listing dates are synthesized deterministically from item IDs, since the public data has none; missing prices fill from category medians.
 
@@ -89,6 +93,7 @@ Faceting is the slow path: on a single shard the count aggregation runs without 
 
 Building this meant choosing at several forks. Here is what we picked and why. Your data may point elsewhere.
 
+- **Personalize the order, not the candidate set.** An earlier build retrieved with the taste vector as a third branch, and off-query favorites leaked into search results (a flannel shirt in a "jeans" search). Now a text query alone decides which items qualify, and taste blends into the rank of that set. The landing wall, with no query to honor, ranks by taste outright.
 - **Model: MiniLM (384-dimensional).** A larger model scored two points higher on precision@10, at roughly 4.5x the latency and more memory. Not worth it for this catalog.
 - **Vector text: title and category; brand only in BM25.** Brand names containing a category word (a brand called "... Jeans") skewed the dense vector toward that category. The category token countered it, and keeping brand out of the dense text kept it clean.
 - **One shard.** The merchandising formula re-scores a fused result, and fusion resolves per shard, so one shard keeps ranking global. The tradeoff is facet latency, which loses cross-node parallelism.

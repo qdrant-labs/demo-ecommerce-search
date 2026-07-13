@@ -47,20 +47,38 @@ def shelf(client: httpx.Client, base: str, **body) -> dict:
 
 
 def persona_differentiation(client: httpx.Client, base: str) -> bool:
-    """Same query, two personas: top-48 rank correlation must be < 0.7."""
+    """Personalization on both surfaces. Landing wall (no query): personas see
+    different item sets, spearman < 0.7. Text search: personas see the same
+    on-query set with a taste-blended order, so the order must differ, spearman
+    < 0.9 (an identical request repeated scores ~0.999; full < 0.7 divergence
+    is not the goal because taste only reorders within the query's results)."""
     ok = True
+
+    tops = {}
+    for persona in ["maya", "james"]:
+        pts = shelf(client, base, personaId=persona, limit=48)["points"]
+        tops[persona] = {p["id"]: rank for rank, p in enumerate(pts, start=1)}
+    rho = spearman(tops["maya"], tops["james"], absent_rank=49)
+    line = f"  landing wall (no query): maya vs james spearman {rho:.3f}"
+    if rho < 0.7:
+        print(f"{line} (< 0.7)")
+    else:
+        print(f"{line} TOO SIMILAR (>= 0.7)")
+        ok = False
+
     for q in ["running shoes", "winter jacket"]:
         tops = {}
         for persona in ["maya", "james"]:
             pts = shelf(client, base, q=q, personaId=persona, limit=48)["points"]
             tops[persona] = {p["id"]: rank for rank, p in enumerate(pts, start=1)}
         rho = spearman(tops["maya"], tops["james"], absent_rank=49)
-        line = f'  "{q}": maya vs james spearman {rho:.3f}'
-        if rho < 0.7:
-            print(f"{line} (< 0.7)")
+        line = f'  search "{q}": maya vs james spearman {rho:.3f}'
+        if rho < 0.9:
+            print(f"{line} (< 0.9)")
         else:
-            print(f"{line} TOO SIMILAR (>= 0.7)")
+            print(f"{line} NOT REORDERED (>= 0.9)")
             ok = False
+
     print(f"persona_differentiation: {'PASS' if ok else 'FAIL'}")
     return ok
 
