@@ -30,8 +30,6 @@ export async function POST(req: Request) {
   }
 
   try {
-    // category_group is a fourth parallel facet. Its payload backfill may not
-    // have landed yet, so its hits can be empty; the rail hides that section.
     const [department, category_group, category, brand] = await Promise.all([
       facet("department", filters),
       facet("category_group", filters),

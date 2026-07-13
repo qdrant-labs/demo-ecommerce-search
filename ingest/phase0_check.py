@@ -1,6 +1,7 @@
-"""Phase 0 gate: Cloud Inference works, and local FastEmbed embeddings match
-in-cluster embeddings. Ingest embeds locally while queries embed in-cluster,
-so a silent model mismatch here breaks every shelf downstream.
+"""Phase 0 gate: Cloud Inference works, and its embeddings match a local
+FastEmbed run of the same models. Ingest and queries both embed in-cluster, so
+this proves the Cloud Inference model names resolve to the models we expect
+before a multi-hour ingest depends on them.
 
 Run: uv run python ingest/phase0_check.py
 """
@@ -25,6 +26,7 @@ DENSE_MODEL = "sentence-transformers/all-minilm-l6-v2"  # Cloud Inference name
 DENSE_MODEL_LOCAL = "sentence-transformers/all-MiniLM-L6-v2"  # FastEmbed name
 SPARSE_MODEL = "qdrant/bm25"  # Cloud Inference name
 SPARSE_MODEL_LOCAL = "Qdrant/bm25"  # FastEmbed name
+DENSE_DIM = 384
 SENTENCE = "waterproof hiking boots for winter trails"
 COLLECTION = "_phase0_gate"
 
@@ -46,7 +48,7 @@ def main() -> None:
         client.delete_collection(COLLECTION)
     client.create_collection(
         COLLECTION,
-        vectors_config={"dense": VectorParams(size=384, distance=Distance.COSINE)},
+        vectors_config={"dense": VectorParams(size=DENSE_DIM, distance=Distance.COSINE)},
         sparse_vectors_config={"bm25": SparseVectorParams(modifier=Modifier.IDF)},
     )
 

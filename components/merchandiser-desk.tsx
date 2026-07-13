@@ -11,7 +11,7 @@ const SLIDERS: { key: keyof Weights; label: string; desc: string; min: number; m
   { key: "popularity", label: "Popularity", desc: "Favor items with many reviews", min: -1, max: 1, step: 0.05 },
   { key: "freshness", label: "Freshness", desc: "Favor recently listed items", min: -1, max: 1, step: 0.05 },
   { key: "cheapness", label: "Cheapness", desc: "Favor lower-priced items", min: -1, max: 1, step: 0.05 },
-  { key: "rating", label: "Rating", desc: "Favor higher-rated items", min: -0.2, max: 0.2, step: 0.01 },
+  { key: "rating", label: "Rating", desc: "Favor higher-rated items", min: -1, max: 1, step: 0.05 },
 ];
 
 const HEADING = "text-[11px] uppercase tracking-wider text-neutral-400";

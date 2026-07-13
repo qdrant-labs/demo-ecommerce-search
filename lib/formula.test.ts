@@ -25,7 +25,7 @@ test("default weights produce the expected formula JSON", () => {
         ],
       },
       { mult: [0, { lin_decay: { x: "price", target: 0, scale: 300 } }] },
-      { mult: [0, "average_rating"] },
+      { mult: [0, 0.2, "average_rating"] },
       { mult: [-10, { key: "stock", range: { lte: 0 } }] },
     ],
   });

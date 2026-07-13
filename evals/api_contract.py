@@ -1,4 +1,4 @@
-"""API-contract eval suite (PLAN.md eval #1).
+"""API-contract eval suite.
 
 One small behavioral test per recent Qdrant feature this demo leans on. Each
 test runs against a throwaway collection of 100 synthetic points we fully
@@ -53,11 +53,11 @@ from qdrant_client.models import (
 )
 
 COLLECTION = "_api_contract"
-DIM = 384
+DIM = 384  # matches the dense model (all-MiniLM-L6-v2) so the cloud-inference test fits
 N = 100
 SEED = 42
 CATEGORIES = ["shirts", "shoes", "jewelry"]  # 40 / 35 / 25 split
-DENSE_MODEL = dotenv_values()["QDRANT_DENSE_MODEL"]
+DENSE_MODEL = "sentence-transformers/all-minilm-l6-v2"
 TARGET_DT = datetime(2026, 7, 9, tzinfo=UTC)  # exp_decay peak
 SCALE_S = 7776000.0  # 90 days in seconds
 MIDPOINT = 0.5

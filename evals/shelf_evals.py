@@ -1,8 +1,8 @@
-"""App-level evals against the running storefront (plan evals 3, 5, 6):
-persona differentiation, latency budget, and facet correctness. These hit the
-app's API routes so they exercise the real serving path, not a re-derivation.
+"""App-level evals against the running storefront: persona differentiation,
+latency budget, and facet correctness. These hit the app's API routes so they
+exercise the real serving path, not a re-derivation.
 
-Run: uv run python evals/shelf_evals.py [--base-url http://localhost:3000]
+Run: uv run python evals/shelf_evals.py [--base-url http://localhost:3005]
 Latency numbers only mean something at full scale on an idle cluster, measured
 from the Vercel region for the official run.
 """
@@ -47,7 +47,7 @@ def shelf(client: httpx.Client, base: str, **body) -> dict:
 
 
 def persona_differentiation(client: httpx.Client, base: str) -> bool:
-    """Same query, two personas: top-50 rank correlation must be < 0.7."""
+    """Same query, two personas: top-48 rank correlation must be < 0.7."""
     ok = True
     for q in ["running shoes", "winter jacket"]:
         tops = {}
@@ -121,7 +121,7 @@ def facet_correctness(client: httpx.Client, base: str) -> bool:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--base-url", default="http://localhost:3000")
+    parser.add_argument("--base-url", default="http://localhost:3005")
     args = parser.parse_args()
 
     with httpx.Client() as client:

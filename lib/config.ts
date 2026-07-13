@@ -2,7 +2,10 @@
 export const STORE_NAME = "Qdrant Shopping";
 
 // Weighted RRF for the three hybrid branches: dense text, bm25 text, taste.
-export const RRF_WEIGHTS = [1.0, 1.0, 0.6];
+// Taste 0.45 measured best: same persona differentiation as 0.6, but off-query
+// taste items stop cracking the top 10 (intrusion@10 1.72 -> 0.03) and on-query
+// relevance recovers to the no-taste level.
+export const RRF_WEIGHTS = [1.0, 1.0, 0.45];
 
 // Candidates each prefetch branch contributes before fusion.
 export const PREFETCH_LIMIT = 200;

@@ -80,7 +80,8 @@ export function buildFormula(input: Partial<Weights>, nowIso: string) {
           { lin_decay: { x: "price", target: 0, scale: CHEAPNESS_SCALE } },
         ],
       },
-      { mult: [w.rating, "average_rating"] },
+      // 0.2 normalizes the 0-5 star scale to 0-1, same units as the other terms.
+      { mult: [w.rating, 0.2, "average_rating"] },
       { mult: [w.stockGate, { key: "stock", range: { lte: 0 } }] },
     ],
   };
@@ -125,7 +126,7 @@ export function scoreBreakdown(
     { key: "popularity", label: "Popularity", value: w.popularity * (payload.pop_norm ?? 0) },
     { key: "freshness", label: "Freshness", value: w.freshness * expDecay(payload.listed_at, nowIso) },
     { key: "cheapness", label: "Cheapness", value: w.cheapness * linDecay(payload.price) },
-    { key: "rating", label: "Rating", value: w.rating * (payload.average_rating ?? 0) },
+    { key: "rating", label: "Rating", value: w.rating * 0.2 * (payload.average_rating ?? 0) },
     { key: "stockGate", label: "Stock Gate", value: w.stockGate * ((payload.stock ?? 0) <= 0 ? 1 : 0) },
   ];
   const relevance = finalScore - others.reduce((sum, t) => sum + t.value, 0);

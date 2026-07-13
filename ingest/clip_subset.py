@@ -1,4 +1,4 @@
-"""Phase 7: add CLIP image vectors to a flagship subset of the catalog.
+"""Add CLIP image vectors to a flagship subset of the catalog.
 
 Selects ~target flagship items (every persona ASIN plus the top-rated items per
 category, quota proportional to category size), downloads their thumbnails,

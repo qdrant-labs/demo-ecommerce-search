@@ -3,5 +3,5 @@
   { "id": "winter-high-margin", "name": "Margin Boost", "description": "Profitable, fresh, and popular items climb, with search relevance still anchoring the ranking.", "weights": { "relevance": 1, "margin": 0.35, "popularity": 0.2, "freshness": 0.25, "stockGate": -10 } },
   { "id": "new-arrivals", "name": "New Arrivals First", "description": "Freshness dominates. The newest listings take the top rows.", "weights": { "relevance": 1, "freshness": 0.6, "stockGate": -10 } },
   { "id": "clearance", "name": "Clearance Mode", "description": "Low prices climb. Cheap items rank above expensive ones at equal relevance.", "weights": { "relevance": 1, "cheapness": 0.5, "popularity": 0.1, "stockGate": -10 } },
-  { "id": "crowd-pleasers", "name": "Crowd Pleasers", "description": "Review volume and ratings lead. Bestsellers take over.", "weights": { "relevance": 1, "popularity": 0.45, "rating": 0.06, "stockGate": -10 } }
+  { "id": "crowd-pleasers", "name": "Crowd Pleasers", "description": "Review volume and ratings lead. Bestsellers take over.", "weights": { "relevance": 1, "popularity": 0.45, "rating": 0.3, "stockGate": -10 } }
 ]
