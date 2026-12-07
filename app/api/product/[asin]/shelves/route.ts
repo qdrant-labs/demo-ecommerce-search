@@ -1,7 +1,7 @@
 import type { Schemas } from "@qdrant/js-client-rest";
 import { asinToPointId } from "@/lib/asin";
 import { getPersona, personaSummaries } from "@/lib/personas";
-import { qdrantPost } from "@/lib/qdrant";
+import { qdrantPost, upstreamError } from "@/lib/qdrant";
 import type { ProductPayload, ShelfPoint } from "@/lib/types";
 
 const COLLECTION = "/collections/products";
@@ -144,6 +144,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ asin: st
       personaId: persona.id,
     });
   } catch (e) {
-    return Response.json({ error: (e as Error).message }, { status: 502 });
+    return upstreamError(e);
   }
 }

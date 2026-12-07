@@ -2,7 +2,7 @@ import type { Schemas } from "@qdrant/js-client-rest";
 import { asinToPointId } from "@/lib/asin";
 import { buildFormula, type Weights } from "@/lib/formula";
 import { getPersona, personaSummaries } from "@/lib/personas";
-import { qdrantPost } from "@/lib/qdrant";
+import { qdrantPost, upstreamError } from "@/lib/qdrant";
 import { FUSION_LIMIT } from "@/lib/config";
 import presetsJson from "@/fixtures/presets.json";
 import type { HomeSection, Preset, ProductPayload, ShelfPoint } from "@/lib/types";
@@ -99,6 +99,6 @@ export async function GET(req: Request) {
     );
     return Response.json({ sections, serverTimeMs, requestCount: 4, nowIso });
   } catch (e) {
-    return Response.json({ error: (e as Error).message }, { status: 502 });
+    return upstreamError(e);
   }
 }
