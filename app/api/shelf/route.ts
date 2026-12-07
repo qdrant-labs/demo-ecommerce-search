@@ -1,7 +1,7 @@
 import type { Schemas } from "@qdrant/js-client-rest";
 import { buildFormula, type Weights } from "@/lib/formula";
 import { getPersona } from "@/lib/personas";
-import { buildFilter, qdrantPost } from "@/lib/qdrant";
+import { buildFilter, qdrantPost, upstreamError } from "@/lib/qdrant";
 import {
   DENSE_MODEL,
   SPARSE_MODEL,
@@ -11,6 +11,8 @@ import {
   TASTE_RERANK_WEIGHT,
 } from "@/lib/config";
 import type { Filters, ShelfPoint } from "@/lib/types";
+
+const MAX_QUERY_LENGTH = 256;
 
 type ShelfBody = {
   q?: string;
@@ -46,24 +48,31 @@ export async function POST(req: Request) {
     return Response.json({ error: "Empty request body" }, { status: 400 });
   }
 
+  if (!body || typeof body !== "object" || (body.q != null && typeof body.q !== "string")) {
+    return Response.json({ error: "Invalid request body" }, { status: 400 });
+  }
+
   const persona = getPersona(body.personaId);
   if (!persona) {
     return Response.json({ error: `Unknown persona: ${body.personaId}` }, { status: 400 });
   }
 
-  const limit = Math.min(body.limit ?? 24, 48);
+  const limit = Number.isInteger(body.limit) && body.limit! > 0 ? Math.min(body.limit!, 48) : 24;
   const nowIso = new Date().toISOString();
 
   let formula;
+  let filter;
   try {
     // Clamps weights and rejects unknown keys.
     formula = buildFormula(body.weights ?? {}, nowIso);
+    // Rejects filter values of the wrong type or size.
+    filter = buildFilter(body.filters);
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 400 });
   }
 
-  const q = body.q?.trim();
-  const filter = buildFilter(body.filters);
+  // Cut rather than refuse an over-long query: it comes straight from the URL.
+  const q = body.q?.trim().slice(0, MAX_QUERY_LENGTH);
 
   // Empty query: the landing wall is the taste vector alone (no text branches,
   // no RRF). With a query: fuse dense text and bm25 via RRF. Taste is not a
@@ -149,6 +158,6 @@ export async function POST(req: Request) {
       nowIso,
     });
   } catch (e) {
-    return Response.json({ error: (e as Error).message }, { status: 502 });
+    return upstreamError(e);
   }
 }

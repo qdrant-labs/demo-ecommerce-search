@@ -1,5 +1,5 @@
 import { asinToPointId } from "@/lib/asin";
-import { qdrantPost } from "@/lib/qdrant";
+import { qdrantPost, upstreamError } from "@/lib/qdrant";
 import type { ProductPayload } from "@/lib/types";
 
 const COLLECTION = "/collections/products";
@@ -31,6 +31,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ asin: st
       requestCount: 1,
     });
   } catch (e) {
-    return Response.json({ error: (e as Error).message }, { status: 502 });
+    return upstreamError(e);
   }
 }

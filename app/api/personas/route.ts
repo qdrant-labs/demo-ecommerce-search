@@ -1,6 +1,6 @@
 import { asinToPointId } from "@/lib/asin";
 import { getPersona, personaSummaries } from "@/lib/personas";
-import { qdrantPost } from "@/lib/qdrant";
+import { qdrantPost, upstreamError } from "@/lib/qdrant";
 import type { PersonaCard, ProductPayload } from "@/lib/types";
 
 type RetrieveResp = {
@@ -56,6 +56,6 @@ export async function GET() {
     }));
     return Response.json(cache);
   } catch (e) {
-    return Response.json({ error: (e as Error).message }, { status: 502 });
+    return upstreamError(e);
   }
 }

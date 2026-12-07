@@ -1,5 +1,5 @@
 import type { Schemas } from "@qdrant/js-client-rest";
-import { buildFilter, qdrantPost } from "@/lib/qdrant";
+import { buildFilter, qdrantPost, upstreamError } from "@/lib/qdrant";
 import type { Filters, FacetHit } from "@/lib/types";
 
 type FacetsBody = { filters?: Filters };
@@ -30,6 +30,13 @@ export async function POST(req: Request) {
   }
 
   try {
+    // Rejects filter values of the wrong type or size before any request goes out.
+    buildFilter(filters);
+  } catch (e) {
+    return Response.json({ error: (e as Error).message }, { status: 400 });
+  }
+
+  try {
     const [department, category_group, category, brand] = await Promise.all([
       facet("department", filters),
       facet("category_group", filters),
@@ -47,6 +54,6 @@ export async function POST(req: Request) {
       requestCount: 4,
     });
   } catch (e) {
-    return Response.json({ error: (e as Error).message }, { status: 502 });
+    return upstreamError(e);
   }
 }
